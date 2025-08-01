@@ -1,13 +1,9 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
+  // output   = "../app/generated/client"
+  output   = "../node_modules/.prisma/client"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
   provider = "sqlite"
   url      = "file:dev.sqlite"
@@ -29,4 +25,73 @@ model Session {
   locale        String?
   collaborator  Boolean?  @default(false)
   emailVerified Boolean?  @default(false)
+}
+
+model ProductVisualiser {
+  id                    Int                                         @id @default(autoincrement())
+  name                  String
+  metricUnit            String
+  imperialUnit          String
+  status                String
+  thumbnail             String
+  createdAt             DateTime                                    @default(now())
+  connectedProducts     ConnectedProduct[]
+  variants              Variant[]
+  collectionVisualisers CollectionVisualisersOnProductVisualisers[]
+}
+
+model Variant {
+  id                  Int               @id @default(autoincrement())
+  name                String
+  productVisualiserId Int
+  iconUrl             String?
+  iconColour          String?
+  glbFile             String
+  usdzFile            String?
+  createdAt           DateTime          @default(now())
+  productVisualiser   ProductVisualiser @relation(fields: [productVisualiserId], references: [id])
+}
+
+model ConnectedProduct {
+  id                  String
+  productVisualiserId Int
+  productVisualiser   ProductVisualiser @relation(fields: [productVisualiserId], references: [id])
+
+  @@id([id, productVisualiserId])
+}
+
+model CollectionVisualiser {
+  id                 Int                                         @id @default(autoincrement())
+  name               String
+  status             String
+  productVisualisers CollectionVisualisersOnProductVisualisers[]
+  createdAt          DateTime                                    @default(now())
+  pages              PageSettings[]
+}
+
+model CollectionVisualisersOnProductVisualisers {
+  productVisualiser      ProductVisualiser    @relation(fields: [productVisualiserId], references: [id])
+  productVisualiserId    Int
+  collectionVisualiser   CollectionVisualiser @relation(fields: [collectionVisualiserId], references: [id])
+  collectionVisualiserId Int
+
+  @@id([productVisualiserId, collectionVisualiserId])
+}
+
+model GeneralSettings {
+  id               Int     @id @default(autoincrement())
+  metricUnit       String
+  imperialUnit     String
+  decimalUnit      Int
+  buttonBgColor    String
+  buttonTextColour String
+  displayBranding  Boolean
+}
+
+model PageSettings {
+  id                     BigInt                @id @default(autoincrement())
+  title                  String
+  type                   String
+  collectionVisualiserId Int?
+  collectionVisualiser   CollectionVisualiser? @relation(fields: [collectionVisualiserId], references: [id])
 }
