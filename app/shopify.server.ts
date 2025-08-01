@@ -2,10 +2,13 @@ import "@shopify/shopify-app-remix/adapters/node";
 import {
   ApiVersion,
   AppDistribution,
+  BillingInterval,
   shopifyApp,
 } from "@shopify/shopify-app-remix/server";
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
-import prisma from "./db.server";
+import prisma from "./utils/db.server";
+import { PlanType } from "./constants/enums";
+import { planDetails } from "./constants";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
@@ -16,6 +19,19 @@ const shopify = shopifyApp({
   authPathPrefix: "/auth",
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
+  billing: Object.values(PlanType)
+    .filter(planKey => planKey !== PlanType.STARTER_PLAN)
+    .reduce((acc, planKey) => {
+      const details = planDetails[planKey];
+      if (details) {
+        acc[planKey] = {
+          amount: details.price,
+          currencyCode: details.currency.code,
+          interval: BillingInterval.Every30Days,
+        };
+      }
+      return acc;
+    }, {} as Record<PlanType, any>),
   future: {
     unstable_newEmbeddedAuthStrategy: true,
     removeRest: true,
