@@ -1,0 +1,80 @@
+.trigger-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+#outer-trigger {
+  width: 100%;
+}
+
+#inner-trigger {
+  display: flex;
+  justify-content: center;
+}
+
+#modal-wrapper, #qr-modal-wrapper {
+  display: none;
+  position: fixed;
+  top: 0; 
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.modal {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  max-width: 400px;
+  width: 80%;
+  text-align: center;
+  position: relative;
+  overflow-y: auto;
+  max-height: 90vh;
+  box-sizing: border-box;
+}
+
+#close-btn,
+#qr-close-btn {
+  position: absolute;
+  top: 10px; 
+  right: 15px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: bold;
+  border-radius: 100%;
+  padding: 0px 10px;
+}
+
+@media (max-width: 480px) {
+  .modal {
+    width: 95%;
+    padding: 16px;
+    max-height: 90vh;
+  }
+
+  .trigger-button {
+    font-size: 0.9rem;
+    padding: 10px 16px;
+  }
+
+  model-viewer {
+    max-height: 200px;
+  }
+}
