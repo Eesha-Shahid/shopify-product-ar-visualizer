@@ -1,0 +1,173 @@
+{% render 'visualiser-base',
+  dropdown_toggle_id: 'pro-dropdown-toggle',
+  selected_option_id: 'pro-selected-option',
+  dropdown_options_id: 'pro-dropdown-options',
+  viewer_id: 'pro-glb-viewer',
+  branding_id: 'pro-footer',
+  unit_selector_id: 'pro_unit-selector',
+  unit_select_id: 'pro_unit-select',
+  show_dimensions_id: 'pro-dimensions',
+  show_carousel: false,
+%}
+
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", async function () {
+    const selector = document.getElementById("pro-dropdown-toggle");
+    const selectedOption = document.getElementById("pro-selected-option");
+    // const svgIcon = document.getElementById("dropdown-icon");
+
+    try {
+      const response = await fetch(`/apps/proxy?type=defaults`);
+      const responseData = await response.json();
+      const generalSettings = responseData.data;
+
+      let buttonBgColor, buttonTextColour, displayBranding = true
+      if (generalSettings) {
+        buttonBgColor = generalSettings.buttonBgColor
+        buttonTextColour = generalSettings.buttonTextColour
+      }
+      else {
+        buttonBgColor = '#B2E0E1'
+        buttonTextColour = '#3E3E3E'
+      }
+
+      selector.style.backgroundColor = buttonBgColor;
+      selectedOption.style.color = buttonTextColour;
+      // svgIcon.querySelector("path").setAttribute("fill",buttonTextColour);
+    } catch (err) {
+      console.error("Failed to fetch default button styles", err);
+    }
+  });
+</script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", async () => {
+    const blockID = {{ block.id | json }};
+    const productID = {{ product.id | json }};
+
+    const visualiserSection = document.getElementById("visualiser");
+    const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
+    const variants = (await visualiserResponse.json()).data;
+
+    if (!variants || variants.length < 1) {
+      visualiserSection.style.display = "none";
+      return;
+    }
+
+    const toggle = document.getElementById("pro-dropdown-toggle");
+    const options = document.getElementById("pro-dropdown-options");
+    const selectedOption = document.getElementById("pro-selected-option");
+    const viewer = document.getElementById('pro-glb-viewer');
+
+    toggle.addEventListener("click", () => {
+      options.classList.toggle("hidden");
+    });
+
+    variants.forEach(variant => {
+      const li = document.createElement("li");
+      li.style.display = "flex";
+      li.style.alignItems = "center";
+      li.style.gap = "8px";
+      li.style.padding = "6px 12px";
+      li.style.cursor = "pointer";
+
+      const colorCircle = document.createElement("span");
+      colorCircle.style.display = "inline-block";
+      colorCircle.style.width = "16px";
+      colorCircle.style.height = "16px";
+      colorCircle.style.borderRadius = "50%";
+      colorCircle.style.border = "1px solid #999";
+
+      if (variant.iconColour) {
+        colorCircle.style.backgroundColor = variant.iconColour;
+      } else {
+        colorCircle.style.backgroundColor = "#f0f0f0";
+        colorCircle.style.position = "relative";
+
+        const slash = document.createElement("span");
+        slash.style.position = "absolute";
+        slash.style.top = "50%";
+        slash.style.left = "50%";
+        slash.style.width = "12px";
+        slash.style.height = "2px";
+        slash.style.backgroundColor = "red";
+        slash.style.transform = "translate(-50%, -50%) rotate(-45deg)";
+        colorCircle.appendChild(slash);
+      }
+
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = variant.name;
+
+      li.appendChild(colorCircle);
+      li.appendChild(nameSpan);
+
+      li.addEventListener("click", () => {
+        viewer.setAttribute('src', variant.glbFile);
+        selectedOption.textContent = variant.name;
+        options.classList.add("hidden");
+      });
+
+      options.appendChild(li);
+    });
+
+    if (variants.length > 0) {
+      selectedOption.textContent = variants[0].name;
+      viewer.setAttribute('src', variants[0].glbFile);
+    }
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Product Visualiser",
+  "target": "section",
+  "stylesheet": "product_visualiser.css",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "settings": [
+    {
+      "type": "range",
+      "id": "width",
+      "label": "Width",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 100,
+      "unit": "%"
+    },
+    {
+      "type": "range",
+      "id": "height",
+      "label": "Height",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "default": 300,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top padding",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom padding",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 52,
+      "unit": "px"
+    }
+  ]
+}
+{% endschema %}

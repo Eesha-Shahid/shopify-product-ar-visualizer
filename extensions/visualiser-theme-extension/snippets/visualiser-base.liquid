@@ -1,0 +1,372 @@
+{{ 'help_modal.css' | asset_url | stylesheet_tag }}
+
+<!-- Help Modal -->
+<div id="help-modal" class="modal-wrapper hidden">
+  <div class="modal-content">
+    <span id="close-help" class="close">&times;</span>
+
+    <h4 class="modal-heading">Object Manipulation</h4>
+    <div class="modal-block">
+      <p><strong>Slide:</strong> Tap and hold the object, then slide your finger across the screen.</p>
+      <img 
+        class="modal-image"
+        src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_drag_icon_d711627b-0def-469b-85b6-01bea128833c.png?v=1699207071" 
+        alt="tap-hold-finger"
+        height="100%"
+        width="60%"
+        >
+    </div>
+    <h4 class="modal-heading">Object Rotation</h4>
+    <div class="modal-block">
+      <p><strong>Rotate:</strong> While one finger is tapped on the object, use two fingers to rotate it on the screen.</p>
+      <img 
+        class="modal-image"
+        src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_drag_icon_d711627b-0def-469b-85b6-01bea128833c.png?v=1699207071" 
+        alt="tap-hold-finger"
+        height="60%"
+        width="auto"
+      >
+    </div>
+    <h4 class="modal-heading">Side Note</h4>
+    <div class="modal-block">
+      <p><strong>(a) Optimal Lighting:</strong> Ensure adequate lighting in the environment for optimal performance.</p>
+      <p><strong>(b) Changing Elevation:</strong> When transitioning the object between different heights or surfaces, continue moving the phone and the object on the screen until it successfully recognizes the new height or surface.</p>
+    </div>
+  </div>
+</div>
+
+<section id="visualiser"
+  style="
+    padding-top: {{ block.settings.padding_top }}px;
+    padding-bottom: {{ block.settings.padding_bottom }}px;
+  "
+>
+  <div class="custom-dropdown">
+    <div 
+      id="{{ dropdown_toggle_id }}"
+      class="dropdown-toggle" 
+    >
+      <span id="{{ selected_option_id }}">Select Variant</span>
+      <svg id="dropdown-icon" class="dropdown-icon" width="24" height="24" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <path d="M78.466,35.559L50.15,63.633L22.078,35.317c-0.777-0.785-2.044-0.789-2.828-0.012s-0.789,2.044-0.012,2.827L48.432,67.58
+          c0.365,0.368,0.835,0.563,1.312,0.589c0.139,0.008,0.278-0.001,0.415-0.021c0.054,0.008,0.106,0.021,0.16,0.022
+          c0.544,0.029,1.099-0.162,1.515-0.576l29.447-29.196c0.785-0.777,0.79-2.043,0.012-2.828S79.249,34.781,78.466,35.559z"/>
+      </svg>
+    </div>
+    <ul id="{{ dropdown_options_id }}" class="dropdown-options hidden"></ul>
+  </div>
+
+  <div style="position: relative; width: {{ block.settings.width }}%; height: {{ block.settings.height }}px; max-width: 100%;">
+    <model-viewer 
+      id="{{ viewer_id }}"
+      style="width: 100%; height: 100%;"
+      camera-controls
+      loading="lazy"
+      reveal="auto"
+      environment-image="neutral"
+      shadow-intensity="1"
+      min-camera-orbit="auto auto auto"
+      max-camera-orbit="auto auto auto"
+      min-field-of-view="10deg"
+      max-field-of-view="45deg"
+    >
+      <button slot="hotspot-dot+X-Y+Z" class="dot" data-position="1 -1 1" data-normal="1 0 0"></button>
+      <button slot="hotspot-dim+X-Y" class="dim" data-position="1 -1 0" data-normal="1 0 0"></button>
+      <button slot="hotspot-dot+X-Y-Z" class="dot" data-position="1 -1 -1" data-normal="1 0 0"></button>
+      <button slot="hotspot-dim+X-Z" class="dim" data-position="1 0 -1" data-normal="1 0 0"></button>
+      <button slot="hotspot-dot+X+Y-Z" class="dot" data-position="1 1 -1" data-normal="0 1 0"></button>
+      <button slot="hotspot-dim+Y-Z" class="dim" data-position="0 -1 -1" data-normal="0 1 0"></button>
+      <button slot="hotspot-dot-X+Y-Z" class="dot" data-position="-1 1 -1" data-normal="0 1 0"></button>
+      <button slot="hotspot-dim-X-Z" class="dim" data-position="-1 0 -1" data-normal="-1 0 0"></button>
+      <button slot="hotspot-dot-X-Y-Z" class="dot" data-position="-1 -1 -1" data-normal="-1 0 0"></button>
+      <button slot="hotspot-dim-X-Y" class="dim" data-position="-1 -1 0" data-normal="-1 0 0"></button>
+      <button slot="hotspot-dot-X-Y+Z" class="dot" data-position="-1 -1 1" data-normal="-1 0 0"></button>
+      <svg id="dimLines" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" class="dimensionLineContainer">
+        <line class="dimensionLine"></line>
+        <line class="dimensionLine"></line>
+        <line class="dimensionLine"></line>
+        <line class="dimensionLine"></line>
+        <line class="dimensionLine"></line>
+      </svg>
+
+      <div id="controls" class="dim glass">
+        <button id="info-button" class="icon-button" title="Info">
+          Help
+        </button>
+        <label for="{{ show_dimensions_id  }}">Show Dimensions:</label>
+        <input id="{{ show_dimensions_id  }}" type="checkbox" checked="true"> 
+
+        <div id="{{ unit_selector_id  }}" class="unit-dropdown">
+          <select id="{{ unit_select_id  }}">
+          </select>
+        </div>
+      </div>
+    </model-viewer>
+  </div>
+
+  {% if show_carousel %}
+  <div id="visualiser-carousel-wrapper">
+    <div id="visualiser-carousel"></div>
+  </div>
+  {% endif %}
+
+  <div id="{{ branding_id }}" class="footer">
+    Powered by 
+    <img class="logo" src="https://cdn.shopify.com/extensions/fe5e03c0-7bcd-4a85-a6db-95d163b47e51/0.0.0/assets/ShopXRLogo.png?v=1753072580" alt="ShopXR Logo" width="80" height="30">
+  </div>
+</section>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const helpButton = document.getElementById('info-button');
+    const modal = document.getElementById('help-modal');
+    const closeBtn = document.getElementById('close-help');
+
+    helpButton.addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.style.display = 'block';
+    });
+
+    closeBtn.addEventListener('click', () => {
+      modal.style.display = 'none';
+    });
+
+    window.addEventListener('click', (event) => {
+      if (event.target === modal) {
+        modal.style.display = 'none';
+      }
+    });
+  });
+</script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const modelViewer = document.getElementById("{{ viewer_id  }}")
+    const checkbox = document.getElementById("{{ show_dimensions_id  }}")
+    const dimElements = [
+      ...[...modelViewer.querySelectorAll('button')].filter(btn => btn.id !== 'info-button'),
+      modelViewer.querySelector('#dimLines')
+    ];
+
+    function setVisibility(visible) {
+      dimElements.forEach((element) => {
+        if (visible) {
+          element.classList.remove('hide');
+        } else {
+          element.classList.add('hide');
+        }
+      });
+    }
+
+    checkbox.addEventListener('change', () => {
+      setVisibility(checkbox.checked);
+    });
+
+    modelViewer.addEventListener('ar-status', (event) => {
+      setVisibility(checkbox.checked && event.detail.status !== 'session-started');
+    });
+
+    function drawLine(svgLine, dotHotspot1, dotHotspot2, dimensionHotspot) {
+      if (dotHotspot1 && dotHotspot2) {
+        svgLine.setAttribute('x1', dotHotspot1.canvasPosition.x);
+        svgLine.setAttribute('y1', dotHotspot1.canvasPosition.y);
+        svgLine.setAttribute('x2', dotHotspot2.canvasPosition.x);
+        svgLine.setAttribute('y2', dotHotspot2.canvasPosition.y);
+
+        if (dimensionHotspot && !dimensionHotspot.facingCamera) {
+          svgLine.classList.add('hide');
+        }
+        else {
+          svgLine.classList.remove('hide');
+        }
+      }
+    }
+
+    const dimLines = modelViewer.querySelectorAll('line');
+
+    const renderSVG = () => {
+      drawLine(dimLines[0], modelViewer.queryHotspot('hotspot-dot+X-Y+Z'), modelViewer.queryHotspot('hotspot-dot+X-Y-Z'), modelViewer.queryHotspot('hotspot-dim+X-Y'));
+      drawLine(dimLines[1], modelViewer.queryHotspot('hotspot-dot+X-Y-Z'), modelViewer.queryHotspot('hotspot-dot+X+Y-Z'), modelViewer.queryHotspot('hotspot-dim+X-Z'));
+      drawLine(dimLines[2], modelViewer.queryHotspot('hotspot-dot+X+Y-Z'), modelViewer.queryHotspot('hotspot-dot-X+Y-Z')); // always visible
+      drawLine(dimLines[3], modelViewer.queryHotspot('hotspot-dot-X+Y-Z'), modelViewer.queryHotspot('hotspot-dot-X-Y-Z'), modelViewer.queryHotspot('hotspot-dim-X-Z'));
+      drawLine(dimLines[4], modelViewer.queryHotspot('hotspot-dot-X-Y-Z'), modelViewer.queryHotspot('hotspot-dot-X-Y+Z'), modelViewer.queryHotspot('hotspot-dim-X-Y'));
+    };
+
+    modelViewer.addEventListener('load', () => {
+      const center = modelViewer.getBoundingBoxCenter();
+      const size = modelViewer.getDimensions();
+      const x2 = size.x / 2;
+      const y2 = size.y / 2;
+      const z2 = size.z / 2;
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dot+X-Y+Z',
+        position: `${center.x + x2} ${center.y - y2} ${center.z + z2}`
+      });
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dim+X-Y',
+        position: `${center.x + x2 * 1.2} ${center.y - y2 * 1.1} ${center.z}`
+      });
+      modelViewer.querySelector('button[slot="hotspot-dim+X-Y"]').textContent =
+        `${(size.z * 100).toFixed(0)} cm`;
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dot+X-Y-Z',
+        position: `${center.x + x2} ${center.y - y2} ${center.z - z2}`
+      });
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dim+X-Z',
+        position: `${center.x + x2 * 1.2} ${center.y} ${center.z - z2 * 1.2}`
+      });
+      modelViewer.querySelector('button[slot="hotspot-dim+X-Z"]').textContent =
+        `${(size.y * 100).toFixed(0)} cm`;
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dot+X+Y-Z',
+        position: `${center.x + x2} ${center.y + y2} ${center.z - z2}`
+      });
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dim+Y-Z',
+        position: `${center.x} ${center.y + y2 * 1.1} ${center.z - z2 * 1.1}`
+      });
+      modelViewer.querySelector('button[slot="hotspot-dim+Y-Z"]').textContent =
+        `${(size.x * 100).toFixed(0)} cm`;
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dot-X+Y-Z',
+        position: `${center.x - x2} ${center.y + y2} ${center.z - z2}`
+      });
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dim-X-Z',
+        position: `${center.x - x2 * 1.2} ${center.y} ${center.z - z2 * 1.2}`
+      });
+      modelViewer.querySelector('button[slot="hotspot-dim-X-Z"]').textContent =
+        `${(size.y * 100).toFixed(0)} cm`;
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dot-X-Y-Z',
+        position: `${center.x - x2} ${center.y - y2} ${center.z - z2}`
+      });
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dim-X-Y',
+        position: `${center.x - x2 * 1.2} ${center.y - y2 * 1.1} ${center.z}`
+      });
+      modelViewer.querySelector('button[slot="hotspot-dim-X-Y"]').textContent =
+        `${(size.z * 100).toFixed(0)} cm`;
+
+      modelViewer.updateHotspot({
+        name: 'hotspot-dot-X-Y+Z',
+        position: `${center.x - x2} ${center.y - y2} ${center.z + z2}`
+      });
+
+      renderSVG();
+      setVisibility(checkbox.checked);
+      modelViewer.addEventListener('camera-change', renderSVG);
+    });
+  });
+</script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const unitSelector = document.getElementById("{{ unit_selector_id  }}");
+    const unitSelect = document.getElementById("{{ unit_select_id  }}");
+    const checkbox = document.getElementById("{{ show_dimensions_id  }}");
+    const modelViewer = document.getElementById("{{ viewer_id }}");
+    const footer = document.getElementById("{{ branding_id }}");
+    const svgIcon = document.getElementById("dropdown-icon");
+
+    (async function () {
+      try {
+        let metricUnit = 'cm';
+        let imperialUnit = 'feet';
+        let decimalUnit = 0;
+        let displayBranding = true
+        let buttonTextColour = true
+
+        try {
+          const response = await fetch(`/apps/proxy?type=defaults`);
+          const responseData = await response.json();
+          const generalSettings = responseData.data;
+
+          if (generalSettings) {
+            metricUnit = generalSettings.metricUnit?.trim() || metricUnit;
+            imperialUnit = generalSettings.imperialUnit?.trim() || imperialUnit;
+            decimalUnit = parseInt(generalSettings.decimalUnit) || 0;
+            decimalUnit = Math.min(Math.max(decimalUnit, 0), 3);
+            displayBranding = generalSettings.displayBranding
+            buttonTextColour = generalSettings.buttonTextColour
+          }
+        } catch (err) {
+          console.warn("Using fallback units:", metricUnit, imperialUnit);
+        }
+
+        svgIcon.querySelector("path").setAttribute("fill",buttonTextColour);
+
+        if (displayBranding === false) {
+          footer.style.display = "none";
+        }
+
+        if (unitSelect) {
+          unitSelect.innerHTML = '';
+          const metricOption = document.createElement("option");
+          metricOption.value = metricUnit;
+          metricOption.innerText = metricUnit;
+          metricOption.selected = true;
+
+          const imperialOption = document.createElement("option");
+          imperialOption.value = imperialUnit;
+          imperialOption.innerText = imperialUnit;
+
+          unitSelect.appendChild(metricOption);
+          unitSelect.appendChild(imperialOption);
+        } else {
+          console.error("Dropdown select element not found");
+        }
+
+        unitSelector.classList.toggle('hidden', !checkbox.checked);
+
+        checkbox.addEventListener('change', () => {
+          unitSelector.classList.toggle('hidden', !checkbox.checked);
+        });
+
+        unitSelect.addEventListener('change', () => {
+          updateDimensionText(unitSelect.value);
+        });
+
+        function convert(valueInMeters, toUnit, decimalPlaces = 0) {
+          const valueInCm = valueInMeters * 100;
+          switch (toUnit) {
+            case 'mm': return `${(valueInCm * 10).toFixed(decimalPlaces)} mm`;
+            case 'cm': return `${valueInCm.toFixed(decimalPlaces)} cm`;
+            case 'm': return `${valueInMeters.toFixed(decimalPlaces)} m`;
+            case 'inches': return `${(valueInCm / 2.54).toFixed(decimalPlaces)} in`;
+            case 'feet': return `${(valueInCm / 30.48).toFixed(decimalPlaces)} ft`;
+            default: return `${valueInCm.toFixed(decimalPlaces)} cm`;
+          }
+        }
+
+        function updateDimensionText(unit) {
+          const size = modelViewer.getDimensions();
+          const update = (slot, value) => {
+            const button = modelViewer.querySelector(`button[slot="${slot}"]`);
+            if (button) button.textContent = convert(value, unit, decimalUnit);
+          };
+          update("hotspot-dim+X-Y", size.z);
+          update("hotspot-dim+X-Z", size.y);
+          update("hotspot-dim+Y-Z", size.x);
+          update("hotspot-dim-X-Z", size.y);
+          update("hotspot-dim-X-Y", size.z);
+        }
+
+        updateDimensionText(metricUnit);
+      } catch (err) {
+        console.error("Failed to load default units:", err);
+      }
+    })();
+  });
+</script>

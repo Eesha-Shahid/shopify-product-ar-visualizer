@@ -3,12 +3,17 @@
 client_id = "98dfcea70a3e6d33fccbfaa47354fdc7"
 name = "product-ar-visualizer"
 handle = "product-ar-visualizer"
-application_url = "https://competition-double-tc-likewise.trycloudflare.com"
+application_url = "https://apartments-side-set-zope.trycloudflare.com"
 embedded = true
 
 [build]
 include_config_on_deploy = true
 automatically_update_urls_on_dev = true
+
+[app_proxy]
+url = "https://apartments-side-set-zope.trycloudflare.com/app/proxy"
+subpath = "proxy"
+prefix = "apps"
 
 [webhooks]
 api_version = "2025-04"
@@ -23,13 +28,13 @@ api_version = "2025-04"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products"
+scopes = "write_products, read_products, read_files, write_files, write_themes, write_app_proxy"
 
 [auth]
 redirect_urls = [
-  "https://competition-double-tc-likewise.trycloudflare.com/auth/callback",
-  "https://competition-double-tc-likewise.trycloudflare.com/auth/shopify/callback",
-  "https://competition-double-tc-likewise.trycloudflare.com/api/auth/callback"
+  "https://apartments-side-set-zope.trycloudflare.com/auth/callback",
+  "https://apartments-side-set-zope.trycloudflare.com/auth/shopify/callback",
+  "https://apartments-side-set-zope.trycloudflare.com/api/auth/callback"
 ]
 
 [pos]
