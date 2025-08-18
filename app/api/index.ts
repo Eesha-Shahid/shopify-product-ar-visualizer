@@ -44,7 +44,6 @@ import {
 } from "./page-settings.server";
 
 import {
-  getProductVisualisersByProductId,
   getCollectionVisualiserByPageId,
   getVariantsByProductId,
 } from "./proxy.server";
@@ -100,7 +99,6 @@ export {
   getAllPages,
 
   // Proxy
-  getProductVisualisersByProductId,
   getCollectionVisualiserByPageId,
   getVariantsByProductId,
 
