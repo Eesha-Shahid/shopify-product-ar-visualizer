@@ -3,7 +3,7 @@
 client_id = "98dfcea70a3e6d33fccbfaa47354fdc7"
 name = "product-ar-visualizer"
 handle = "product-ar-visualizer"
-application_url = "https://ranking-recreational-newman-stones.trycloudflare.com"
+application_url = "https://shopify-app-product-ar-visualizer.fly.dev/"
 embedded = true
 
 [build]
@@ -26,10 +26,10 @@ api_version = "2025-04"
 scopes = "read_files,read_products,write_app_proxy,write_files,write_products,write_themes"
 
 [auth]
-redirect_urls = ["https://ranking-recreational-newman-stones.trycloudflare.com/auth/callback", "https://ranking-recreational-newman-stones.trycloudflare.com/auth/shopify/callback", "https://ranking-recreational-newman-stones.trycloudflare.com/api/auth/callback"]
+redirect_urls = ["https://shopify-app-product-ar-visualizer.fly.dev/auth/callback", "https://shopify-app-product-ar-visualizer.fly.dev/auth/shopify/callback", "https://shopify-app-product-ar-visualizer.fly.dev/api/auth/callback"]
 
 [app_proxy]
-url = "https://ranking-recreational-newman-stones.trycloudflare.com/api/proxy"
+url = "https://shopify-app-product-ar-visualizer.fly.dev/api/proxy"
 subpath = "proxy"
 prefix = "apps"
 

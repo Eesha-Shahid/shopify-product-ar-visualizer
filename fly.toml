@@ -8,6 +8,12 @@ primary_region = 'sin'
 
 [build]
 
+[env]
+	PORT = '3000'
+	SHOPIFY_APP_URL = 'https://shopify-app-product-ar-visualizer.fly.dev'
+	SHOPIFY_API_KEY = '98dfcea70a3e6d33fccbfaa47354fdc7'
+	SCOPES = 'read_files,read_products,write_app_proxy,write_files,write_products,write_themes'
+
 [http_service]
   internal_port = 3000
   force_https = true

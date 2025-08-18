@@ -464,8 +464,6 @@ const CreateVisualiser = () => {
       backAction={actions.back}
       {...(currentPlan && { primaryAction: actions.primary })}
       {...(currentPlan && { secondaryActions: actions.secondary.header })}
-      primaryAction={actions.primary}
-      secondaryActions={actions.secondary.header}
     >
       <Divider />
       {currentPlan ? renderForm() : <AccessRestricted />}
