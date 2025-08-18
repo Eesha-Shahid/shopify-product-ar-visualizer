@@ -1,6 +1,6 @@
 import { Card } from "@shopify/polaris"
 import type { AcceptedFileType } from "app/constants/enums";
-import CustomDropZone from "../CustomDropzone";
+import { CustomDropZone } from "app/components";
 
 export interface ThumbnailPreviewProps {
   acceptedTypes: AcceptedFileType[];
@@ -15,7 +15,7 @@ export const ThumbnailPreview = ({ acceptedTypes, value, onChange, error }: Thum
       <CustomDropZone
         label="Thumbnail Image"
         title="Upload New"
-        subtitle="Select Existing or Drop an Image to Uplaod"
+        subtitle="Select Existing or Drop an Image to Upload"
         error={error}
         acceptedTypes={acceptedTypes}
         value={value}

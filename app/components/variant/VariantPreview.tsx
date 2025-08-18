@@ -1,8 +1,9 @@
-import { BlockStack, Card, Divider, EmptyState, Text } from "@shopify/polaris"
 import { useEffect, useState } from "react";
-import { Footer, ModelViewer, VariantSelector } from "..";
+import { BlockStack, Card, Divider, Text } from "@shopify/polaris"
+import { Footer, ModelViewer, VariantSelector } from "app/components";
+import { getFileUrl } from "app/utils";
 import type { ImperialUnit, MetricUnit } from "app/constants/enums";
-import type { Variant } from "app/models"
+import type { IVariant } from "app/models"
 
 declare global {
   namespace JSX {
@@ -26,7 +27,7 @@ declare global {
 }
 
 export const VariantPreview = ({ variants, currentUnit }: { 
-  variants: Variant[], 
+  variants: IVariant[], 
   currentUnit: {
     metric: MetricUnit;
     imperial: ImperialUnit;
@@ -34,68 +35,32 @@ export const VariantPreview = ({ variants, currentUnit }: {
   } 
 }) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [emptyState, setEmptyState] = useState<React.ReactNode | undefined>(undefined);
   const selectedVariant = variants[selectedIndex];
 
-  const glbUrl = selectedVariant?.glbFile
-    ? typeof selectedVariant.glbFile === "string"
-      ? selectedVariant.glbFile
-      : window.URL.createObjectURL(selectedVariant.glbFile)
-    : null;
-
   useEffect(() => {
-    if (variants.length > 0 && glbUrl) {
-      setEmptyState(undefined);
-    } else {
-      setEmptyState(
-        <EmptyState
-          heading="Nothing to preview"
-          image="https://cdn.shopify.com/s/files/1/2376/3301/products/emptystate-files.png"
-        />
-      );
+    if (variants.length === 0) {
+      setSelectedIndex(0);
+    } else if (selectedIndex >= variants.length) {
+      setSelectedIndex(1);
     }
-  }, [glbUrl, variants]);
+  }, [variants, selectedIndex]);
 
-  const renderSelector = () => {
-    return (
-      <VariantSelector
-        options={variants.map((v, index) => ({
-          label: v.name.trim() !== "" ? v.name : `Unknown [${index}]`,
-          value: index,
-          colour: v.iconColour
-        }))}
-        selected={selectedIndex}
-        disabled={variants.length === 0}
-        onChange={(value: number) => setSelectedIndex(value)}
-      />
-      // <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-      //   <select
-      //     value={selectedIndex}
-      //     disabled={variants.length === 0}
-      //     onChange={(e) => setSelectedIndex(Number(e.target.value))}
-      //     style={{
-      //       padding: "8px 12px",
-      //       border: "none",
-      //       borderRadius: "2rem",
-      //       fontWeight: "bold",
-      //       backgroundColor: "#b1dfe0",
-      //       minWidth: "200px",
-      //       maxWidth: "max-content",
-      //     }}
-      //   >
-      //     {variants.length === 0 ? (
-      //       <option selected disabled>No variants available</option>
-      //     ) : (
-      //       variants.map((variant, index) => (
-      //         <option key={variant.id} value={index}>
-      //           {variant.name.trim() !== ""  ? variant.name : `Unknown [${index}]`}
-      //         </option>
-      //       ))
-      //     )}
-      //   </select>
-      // </div>
-    )
-  }
+  const EmptyState = () => (
+    <div 
+      style={{ 
+        width: '100%', 
+        height: '100%', 
+        backgroundColor: '#f0f0f0',
+        borderRadius: '1rem',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#666'
+      }}
+    >
+      No variants available!
+    </div>
+  )
 
   return (
     <Card padding="800" roundedAbove="sm">
@@ -104,15 +69,33 @@ export const VariantPreview = ({ variants, currentUnit }: {
           Preview
         </Text>
         <Divider />
-        {renderSelector()}
-        {emptyState}
-        {/* {renderModel()} */}
-        {selectedVariant && 
-          <ModelViewer 
-            title={selectedVariant.name} 
-            source={selectedVariant.glbFile} 
-            currentUnit={currentUnit}
-          />
+        {!variants || variants.length === 0 || !selectedVariant
+          ? <EmptyState />
+          :
+          <>
+            {variants && 
+              <VariantSelector
+                options={variants.map((v, index) => ({
+                  label: v.name.trim() !== "" ? v.name : `Unknown [${index}]`,
+                  value: index,
+                  colour: v.iconFile?.url ? null : v.iconColour
+                }))}
+                selected={selectedIndex}
+                disabled={variants.length === 0}
+                onChange={(value: number) => setSelectedIndex(value)}
+              />
+            }
+            {selectedVariant && 
+              <ModelViewer 
+                title={selectedVariant.name} 
+                source={!selectedVariant.glbFile 
+                  ? null 
+                  : getFileUrl(selectedVariant.glbFile) as string
+                } 
+                currentUnit={currentUnit}
+              />
+            }
+          </>
         }
         <Footer/>
       </BlockStack>

@@ -1,7 +1,24 @@
-import { Modal, TitleBar } from "@shopify/app-bridge-react";
-import { BlockStack, Box, InlineStack, Button, Text, ResourceList, ResourceItem, Thumbnail, Divider, EmptyState, TextField } from "@shopify/polaris";
-import SortableList from "app/components/SortableList";
 import { useCallback, useEffect, useState } from "react";
+import { 
+  Modal, 
+  TitleBar 
+} from "@shopify/app-bridge-react";
+
+import { 
+  BlockStack, 
+  Box, 
+  InlineStack, 
+  Button, 
+  Text, 
+  ResourceList, 
+  ResourceItem, 
+  Thumbnail, 
+  Divider, 
+  EmptyState, 
+  TextField }
+from "@shopify/polaris";
+
+import { SortableList } from "app/components";
 
 export type Product = {
   id: string;

@@ -1,4 +1,12 @@
 
+export enum AppTabs {
+  PRODUCT_VISUALISERS = "product visualisers",
+  COLLECTION_VISUALISERS = "collection visualisers",
+  CREATE_3D_MODELS = "create 3d models",
+  PLANS = "plans",
+  SETTINGS = "settings",
+}
+
 export type Unit = MetricUnit | ImperialUnit;
 
 export enum MetricUnit {

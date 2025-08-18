@@ -120,7 +120,6 @@
 
 <script>
   document.addEventListener("DOMContentLoaded", async function () {
-    // const outerBtn = document.getElementById("outer-trigger");
     const outerCloseBtn = document.getElementById("close-btn");
     
     const innerBtn = document.getElementById("inner-trigger");
@@ -163,7 +162,7 @@
       if (displayBranding === true) {
         brandingContainer.innerHTML = `
           Powered by 
-          <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="80" height="10">
+          <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="80" height="20">
         `;
         brandingContainer.style.display = "block";
       }
@@ -185,14 +184,18 @@
   async function renderVariants() {
     const blockID = {{ block.id | json }};
     const productID = {{ product.id | json }};
-    const res = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
-    const data = await res.json();
-    const variants = data.data;
+    const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
+    const variantsResponse = await visualiserResponse.json();
+    const variants = variantsResponse.data;
 
     const toggle = document.getElementById("pro-dropdown-toggle-2");
     const options = document.getElementById("pro-dropdown-options-2");
     const selectedOption = document.getElementById("pro-selected-option-2");
     const viewer = document.getElementById('pro-glb-viewer-2');
+
+    if (!variants || variants.length === 0) {
+      return null;
+    }
 
     toggle.addEventListener("click", () => {
       options.classList.toggle("hidden");
@@ -237,7 +240,7 @@
       li.appendChild(nameSpan);
 
       li.addEventListener("click", () => {
-        viewer.setAttribute('src', variant.glbFile);
+        viewer.setAttribute('src', variant.glbFile.url);
         selectedOption.textContent = variant.name;
         options.classList.add("hidden");
       });
@@ -247,8 +250,10 @@
 
     if (variants.length > 0) {
       selectedOption.textContent = variants[0].name;
-      viewer.setAttribute('src', variants[0].glbFile);
+      viewer.setAttribute('src', variants[0].glbFile.url);
     }
+
+    return variants;
   }
 
   document.addEventListener("DOMContentLoaded", function() {
@@ -260,9 +265,15 @@
     const qrModal = document.getElementById("qr-modal-wrapper");
     const innerCloseBtn = document.getElementById("qr-close-btn");
 
-    outerBtn.addEventListener("click", function() {
+    outerBtn.addEventListener("click", async function() {
+      const variants = await renderVariants();
+
+      if (!variants) {
+        alert("This product has no product visualisers.");
+        return;
+      }
+
       popupModal.style.display = "flex";
-      renderVariants()
     });
 
     outerCloseBtn.addEventListener("click", function() {

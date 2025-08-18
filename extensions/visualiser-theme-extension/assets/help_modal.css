@@ -36,13 +36,31 @@
 
 /* Viewer */
 #controls {
-  position: absolute;
-  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  top: 16px;
   left: 16px;
   max-width: unset;
   transform: unset;
   pointer-events: auto;
-  z-index: 100;
+  font-size: 12px;
+}
+
+/* Info Button */
+.icon-button {
+  cursor: pointer;
+}
+
+/* Branding */
+.footer {
+  text-align: center;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.logo {
+  vertical-align: middle; 
+  margin-left: 4px;
 }
 
 .dot {
@@ -93,9 +111,7 @@
 }
 
 .dimensionLine {
-  stroke: #16a5e6;
-  stroke-width: 2;
-  stroke-dasharray: 2;
+  stroke: #000000;
 }
 
 .hide {

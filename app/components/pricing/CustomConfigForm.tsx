@@ -9,9 +9,9 @@ import {
   InlineStack,
 } from "@shopify/polaris";
 import { useCallback, useEffect, useRef, useState } from "react";
-import CustomTextfield from "../CustomTextfield";
 import { useNavigation, useSubmit } from "@remix-run/react";
 import { validateConfigForm } from "app/utils";
+import { CustomTextfield } from "app/components";
 import type { ConfiguratorFormType } from "app/models";
 
 const CustomConfiguratorForm = () => {

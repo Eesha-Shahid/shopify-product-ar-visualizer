@@ -1,66 +1,86 @@
-import { 
-  getOtherConnectedProducts,
-  fetchConnectedProducts,
-  fetchProductList,
-  removeConnectedProduct,
-  addConnectedProducts,
-  updateConnectedProducts,
-  fetchProductVisualisers,
-  fetchProductVisualiser,
+import {
+  getProductVisualisers,
+  getProductVisualiserByID,
   createProductVisualiser,
   updateProductVisualiser,
   deleteProductVisualiser,
-  disableProductVisualisers
- } from "./product-visualiser.server";
+  disableProductVisualisers,
+} from "./product-visualiser.server";
+
+import {
+  getOtherConnectedProducts,
+  getConnectedProducts,
+  getProductList,
+  deleteConnectedProduct,
+  deleteConnectedProducts,
+  addConnectedProducts,
+  updateConnectedProducts,
+  getConnectedProductById,
+} from "./connected-product.server";
 
 import {
   getCollectionVisualiser,
   getAllCollectionVisualisers,
   createCollectionVisualier,
-  deleteCollectionVisualiser,
-  updateCollectionVisualiser
+  updateCollectionVisualiser,
+  deleteCollectionVisualiserbyProductVisualiserID,
+  deleteCollectionVisualisersByProductVisualiserID,
 } from "./collection-visualiser.server";
 
-import { 
-  cancelSubscription, 
-  createSubscription 
-} from "./subscription.server";
+import { cancelSubscription, createSubscription } from "./subscription.server";
 
-import { 
-  getGeneralSettings, 
-  createGeneralSettings, 
-  updateGeneralSettings 
+import {
+  getGeneralSettings,
+  createGeneralSettings,
+  updateGeneralSettings,
 } from "./general-settings.server";
 
-import { 
-  getAllPages, 
-  getConnectedPages, 
+import {
+  getAllPages,
+  getConnectedPages,
   getPageSettings,
-  getCollectionVisualiserByPageId, 
-  updateConnectedPages
+  updateConnectedPages,
+  getPageSettingsByID,
 } from "./page-settings.server";
 
+import {
+  getProductVisualisersByProductId,
+  getCollectionVisualiserByPageId,
+  getVariantsByProductId,
+} from "./proxy.server";
+
+import { uploadToStorage, deleteFromStorage } from "./shopify/shopify.server";
+import { deleteFiles, uploadFile } from "./file.server";
+import { deleteVariants } from "./variant.server";
+
 export {
+  // Connected Products
   getOtherConnectedProducts,
-  fetchConnectedProducts,
-  fetchProductList,
-  removeConnectedProduct,
+  getConnectedProducts,
+  getConnectedProductById,
+  getProductList,
+  deleteConnectedProduct,
+  deleteConnectedProducts,
   addConnectedProducts,
   updateConnectedProducts,
 
   // Product Visualisers
-  fetchProductVisualisers,
-  fetchProductVisualiser,
+  getProductVisualisers,
+  getProductVisualiserByID,
   createProductVisualiser,
   updateProductVisualiser,
   deleteProductVisualiser,
   disableProductVisualisers,
 
+  // Variants
+  deleteVariants,
+
   // Collection Visualisers
   getCollectionVisualiser,
   getAllCollectionVisualisers,
   createCollectionVisualier,
-  deleteCollectionVisualiser,
+  deleteCollectionVisualiserbyProductVisualiserID,
+  deleteCollectionVisualisersByProductVisualiserID,
   updateCollectionVisualiser,
 
   // Subscription
@@ -74,8 +94,21 @@ export {
 
   // Page Settings
   getPageSettings,
+  getPageSettingsByID,
   getConnectedPages,
   updateConnectedPages,
   getAllPages,
-  getCollectionVisualiserByPageId
-}
+
+  // Proxy
+  getProductVisualisersByProductId,
+  getCollectionVisualiserByPageId,
+  getVariantsByProductId,
+
+  // Files
+  uploadFile,
+  deleteFiles,
+
+  // Shopify APIs
+  uploadToStorage,
+  deleteFromStorage,
+};

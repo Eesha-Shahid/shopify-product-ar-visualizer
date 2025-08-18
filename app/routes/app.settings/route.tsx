@@ -5,51 +5,52 @@ import { metricLabels, imperialLabels } from "app/constants";
 import { ImperialUnit, MetricUnit, PlanType } from "app/constants/enums";
 import { useSubmit, useNavigation, useLoaderData, useRouteLoaderData } from "@remix-run/react";
 import { createGeneralSettings, getGeneralSettings, updateGeneralSettings } from "app/api";
-import type { ActionFunction, LoaderFunction } from "@remix-run/node";
-import type { GeneralSettings } from "app/models";
-import type { RootData } from "../app";
+import { prepareFailedResponse, prepareSuccessResponse, resolveAll, ResponsePayload } from "app/utils";
+
+// Types
+import type { ActionFunction, ActionFunctionArgs, LoaderFunction } from "@remix-run/node";
+import type { IRootData, IGeneralSettings } from "app/models";
 
 export const loader: LoaderFunction = async () => {
-  const res = await getGeneralSettings();
-  const generalSettings = await res.json();
-  return Response.json({ generalSettings: generalSettings.data })
+  try {
+    const [ generalSettings ] = await resolveAll([ getGeneralSettings() ]);
+    return prepareSuccessResponse({ generalSettings: generalSettings.data }, "Fetched Settings Data Successfully")
+  } catch (error) {
+    return prepareFailedResponse(error, "Failed to Fetch Settings Data")
+  }
 }
 
-export const action: ActionFunction = async ({ request }) => {
-  const formData = Object.fromEntries(await request.formData());
-
-  const {
-    id,
-    metricUnit,
-    imperialUnit,
-    decimalUnit,
-    buttonBgColor,
-    buttonTextColour,
-    displayBranding,
-  } = formData;
-
-  const parsedSettings: Omit<GeneralSettings, 'id'> = {
-    metricUnit: String(metricUnit) as MetricUnit,
-    imperialUnit: String(imperialUnit) as ImperialUnit,
-    decimalUnit: Number(decimalUnit) as 0 | 1 | 2 | 3,
-    buttonBgColor: String(buttonBgColor),
-    buttonTextColour: String(buttonTextColour),
-    displayBranding: displayBranding === "true",
-  };
-
+export const action: ActionFunction = async ({ request }: ActionFunctionArgs) => {
   try {
+    const formData = Object.fromEntries(await request.formData());
+  
+    const {
+      id,
+      metricUnit,
+      imperialUnit,
+      decimalUnit,
+      buttonBgColor,
+      buttonTextColour,
+      displayBranding,
+    } = formData;
+  
+    const parsedSettings: Omit<IGeneralSettings, 'id'> = {
+      metricUnit: String(metricUnit) as MetricUnit,
+      imperialUnit: String(imperialUnit) as ImperialUnit,
+      decimalUnit: Number(decimalUnit) as 0 | 1 | 2 | 3,
+      buttonBgColor: String(buttonBgColor),
+      buttonTextColour: String(buttonTextColour),
+      displayBranding: displayBranding === "true",
+    };
     if (id) {
       await updateGeneralSettings(Number(id), parsedSettings);
     } else {
       await createGeneralSettings(parsedSettings);
     }
 
-    return Response.json({ success: true, message: "Settings saved successfully" });
+    return prepareSuccessResponse(null, "General Settings Updated Successfully")
   } catch (error) {
-    return Response.json(
-      { success: false, error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return prepareFailedResponse(error, "Failed to Update General Settings")
   }
 };
 
@@ -57,9 +58,11 @@ export default function Settings() {
   const submit = useSubmit();
   const navigation = useNavigation();
 
-  const { generalSettings } = useLoaderData<{ generalSettings: GeneralSettings }>();
-  const { currentPlan } = useRouteLoaderData("routes/app") as RootData;
-  const [formState, setFormState] = useState<Omit<GeneralSettings, 'id'>>(generalSettings ?? {
+  const { currentPlan } = useRouteLoaderData("routes/app") as IRootData;
+  const { data } = useLoaderData<ResponsePayload<{ generalSettings: IGeneralSettings }>>();
+  const { generalSettings } = data;
+  
+  const [formState, setFormState] = useState<Omit<IGeneralSettings, 'id'>>(generalSettings ?? {
     metricUnit: MetricUnit.Milimeter,
     imperialUnit: ImperialUnit.Inches,
     decimalUnit: 1,
@@ -70,12 +73,11 @@ export default function Settings() {
 
   const handleSubmit = () => {
     const formData = new FormData();
-    console.log("Formdata: ", formState)
     for (const [key, value] of Object.entries(formState)) {
       formData.append(key, String(value));
     }
     if (generalSettings) {
-      formData.append("id", String((generalSettings as GeneralSettings).id))
+      formData.append("id", String((generalSettings as IGeneralSettings).id))
     }
     submit(formData, { method: "post" });
   }
@@ -113,7 +115,6 @@ export default function Settings() {
           options={['0','1','2','3']}
           value={formState.decimalUnit.toString()}
           onChange={(value) => handleChange(Number(value), 'decimalUnit')}
-          // error={}
         />
     </FormLayout.Group>
   )  
@@ -166,16 +167,12 @@ export default function Settings() {
               title: "Button Colour",
               content: renderButtonSettings,
             },
-            currentPlan === PlanType.PRO_PLAN
+            currentPlan === PlanType.ADVANCED_PLAN
             ? {
                 title: "ShopXR Branding",
                 content: renderBrandingSettings,
               }
             : null,
-            // {
-            //   title: "ShopXR Branding",
-            //   content: renderBrandingSettings,
-            // }
           ]
           .filter((section): section is { title: string; content: () => JSX.Element } => section !== null)
           .map(({ title, content }, index) => (

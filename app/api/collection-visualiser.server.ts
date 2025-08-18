@@ -1,21 +1,20 @@
 import { redirect } from "@remix-run/node";
+import { prepareFailedResponse, prepareSuccessResponse } from "app/utils";
 import type { ICollectionVisualiser } from "app/models";
-import { prepareSuccessResponse } from "app/utils";
 import db from 'app/utils/db.server'
+import { PageSettings } from "@prisma/client";
+import { HttpError } from "app/utils/error";
 
-async function createCollectionVisualier(
+const createCollectionVisualier = async(
   collectionVisualiser: Omit<ICollectionVisualiser, 'id' | 'productVisualisers'>,
   connectedVisualisers: number[]
-) {
+): Promise<Response> => {
   try {
     if (collectionVisualiser.name === '') {
-      return Response.json(
-        { error: "Visualiser name cannot be empty!" },
-        { status: 400 }
-      );
+      throw new HttpError("Visualiser name cannot be empty!", 400)
     }
 
-    const visualiser = await db.collectionVisualiser.create({
+    const data = await db.collectionVisualiser.create({
       data: {
         name: collectionVisualiser.name,
         status: collectionVisualiser.status,
@@ -30,55 +29,67 @@ async function createCollectionVisualier(
         }
       }
     });
-    return prepareSuccessResponse(visualiser, "Collection Visualiser created Successfully")
-
+    return prepareSuccessResponse(data, "Collection Visualiser created Successfully")
   } catch (error) {
-    console.error("Error in createProductVisualiser:", error);
-    if (error instanceof Response) {
-      const errorText = await error.text();
-      return Response.json(
-        { error: `Response Error: ${error.status} ${error.statusText} - ${errorText}` },
-        { status: error.status || 500 }
-      );
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status)  
     }
-
-    return Response.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return prepareFailedResponse(error, 'Failed to Create Collection Visualiser')
   }
 }
 
-async function getCollectionVisualiser(visualiserID: number | null) {
-  if (!visualiserID) {
-    return Response.json({ error: "Missing visualiser ID" }, { status: 400 });
-  }
-
-  return await db.collectionVisualiser.findFirst({
-    where: { id: visualiserID },
-    include: {
-      productVisualisers: true
-    },
-  });
-}
-
-async function getAllCollectionVisualisers() {
-  return await db.collectionVisualiser.findMany({
-    include: {
-      productVisualisers: true
-    },
-    orderBy: {
-      createdAt: "desc",
-    }
-  });
-}
-
-async function deleteCollectionVisualiser(visualiserID: number | null) {
-  if (!visualiserID) {
-    return Response.json({ error: "Missing visualiser ID" }, { status: 400 });
-  }
-
+const getCollectionVisualiser = async(visualiserID: number | null) => {
   try {
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
+  
+    const data = await db.collectionVisualiser.findFirst({
+      where: { id: visualiserID },
+      include: {
+        productVisualisers: true
+      },
+    });
+
+    return prepareSuccessResponse(data, "Collection Visualiser Fetched Successfully")
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status)  
+    }
+    return prepareFailedResponse(error, "Failed to Fetch Collection Visualiser")
+  }
+}
+
+const getAllCollectionVisualisers = async(): Promise<Response> => {
+  try {
+    const data = await db.collectionVisualiser.findMany({
+      include: {
+        productVisualisers: true,
+        pages: true
+      },
+      orderBy: {
+        createdAt: "desc",
+      }
+    })
+    const collectionVisualisers = data.map((item) => ({
+      ...item,
+      status: item.status as string,
+      pages: item.pages?.map((page: PageSettings) => ({
+        ...page,
+        id: Number(page.id)
+      }))
+    }))
+    return prepareSuccessResponse(collectionVisualisers, "Collection Visualisers Fetched Successfully")
+  } catch (error) {
+    return prepareFailedResponse(error, "Failed to Fetch Collection Visualisers")
+  }
+}
+
+const deleteCollectionVisualiserbyProductVisualiserID = async(visualiserID: number | null) => {
+  try {
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
     await db.collectionVisualisersOnProductVisualisers.deleteMany({
       where: { collectionVisualiserId: visualiserID },
     });
@@ -88,62 +99,74 @@ async function deleteCollectionVisualiser(visualiserID: number | null) {
     await db.collectionVisualiser.delete({
       where: { id: visualiserID }
     });
-    return redirect("/app/collection-visualisers");
+    return prepareSuccessResponse(null, "Deleted Collection Visualiser Successfully")
   } catch (error) {
-    return Response.json({ error: "Failed to delete visualiser" }, { status: 500 });
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status)  
+    }
+    return prepareFailedResponse(error, "Failed to Delete Collection Visualiser")
   }
 }
 
-async function updateCollectionVisualiser(
+const deleteCollectionVisualisersByProductVisualiserID = async(visualiserID: number | null) => {
+  try {
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
+    await db.collectionVisualisersOnProductVisualisers.deleteMany({
+      where: { productVisualiserId: visualiserID }
+    });
+    return prepareSuccessResponse(null, "Deleted Collection Visualisers Successfully")
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status)  
+    }
+    return prepareFailedResponse(error, "Failed to Delete Collection Visualisers")
+  }
+}
+
+const updateCollectionVisualiser = async(
   collectionVisualiser: Omit<ICollectionVisualiser, 'productVisualisers'>,
   previousIds: number[],
   updateIds: number[]
-) {
+) => {
+  try {
+    const toCreate = updateIds
+      .filter(updateId => !updateId || !previousIds.includes(updateId))
+      .map((value) => ({
+        productVisualiserId: value,
+      }));
+    
+    const toDelete = previousIds
+      .filter(previousId => !previousId || !updateIds.includes(previousId))
+      .map((value) => ({
+        productVisualiserId: value,
+      }))
   
-  const toCreate = updateIds
-    .filter(updateId => !updateId || !previousIds.includes(updateId))
-    .map((value) => ({
-      productVisualiserId: value,
-    }));
-
-  // const toUpdate = updateIds
-  //   .filter(updateId => updateId && previousIds.includes(updateId))
-  //   .map((value) => ({
-  //     productVisualiserId: value,
-  //   }));
-  
-  const toDelete = previousIds
-    .filter(previousId => !previousId || !updateIds.includes(previousId))
-    .map((value) => ({
-      productVisualiserId: value,
-    }))
-
-  await db.collectionVisualiser.update({
-    where: { id: collectionVisualiser.id },
-    data: {
-      name: collectionVisualiser.name,
-      status: collectionVisualiser.status,
-      productVisualisers: {
-        createMany: {
-          data: toCreate
-        },
-        // updateMany: toUpdate.map((item) => ({
-        //   where: { productVisualiserId: item.productVisualiserId },
-        //   data: { productVisualiserId: item.productVisualiserId }
-        // })),
-        deleteMany: toDelete
+    await db.collectionVisualiser.update({
+      where: { id: collectionVisualiser.id },
+      data: {
+        name: collectionVisualiser.name,
+        status: collectionVisualiser.status,
+        productVisualisers: {
+          createMany: {
+            data: toCreate
+          },
+          deleteMany: toDelete
+        }
       }
-    }
-  });  
-  
-  return redirect('/app/collection-visualisers')
-
+    });    
+    return prepareSuccessResponse(null, "Updated Collection Visualiser Successfully")
+  } catch (error) {
+    return prepareFailedResponse(error, "Failed to Update Collection Visualiser")
+  }
 }
 
 export {
   getCollectionVisualiser,
   getAllCollectionVisualisers,
   createCollectionVisualier,
-  deleteCollectionVisualiser,
+  deleteCollectionVisualiserbyProductVisualiserID,
+  deleteCollectionVisualisersByProductVisualiserID,
   updateCollectionVisualiser
 }

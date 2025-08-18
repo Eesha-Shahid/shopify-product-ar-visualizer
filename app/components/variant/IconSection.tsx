@@ -1,9 +1,24 @@
-import type { HSBColor} from "@shopify/polaris";
-import { BlockStack, Box, ColorPicker, hexToRgb, hsbToRgb, InlineStack, rgbToHex, rgbToHsb, Tabs, Text, TextField } from "@shopify/polaris"
+import { useEffect, useState } from "react";
+import { 
+  BlockStack, 
+  Box, 
+  ColorPicker, 
+  hexToRgb, 
+  hsbToRgb, 
+  InlineStack, 
+  rgbToHex, 
+  rgbToHsb, 
+  Tabs, 
+  Text,
+  TextField 
+} from "@shopify/polaris";
+
+import { CustomDropZone } from "app/components";
 import { iconlabels } from "app/constants"
 import { AcceptedFileType } from "app/constants/enums";
-import { useEffect, useState } from "react";
-import CustomDropZone from "../CustomDropzone";
+
+// Types
+import type { HSBColor} from "@shopify/polaris";
 import type { Color } from "app/models";
 
 export interface IconSectionProps {
@@ -20,8 +35,6 @@ export interface IconSectionProps {
 export const IconSection = ({ value, onChange }: IconSectionProps) => {
   const [currentIconSetting, setCurrentIconSetting] = useState<number>(0);
   const [colour, setColour] = useState<HSBColor | null>()
-
-  
 
   const handleColorPickerChange = (newColor: Color) => {
     setColour(newColor)
@@ -66,7 +79,7 @@ export const IconSection = ({ value, onChange }: IconSectionProps) => {
               subtitle="Accepts .jpg, .png"
               acceptedTypes={[AcceptedFileType.JPEG, AcceptedFileType.PNG]} 
               onChange={(files) => onChange.iconUrl(files as any)}
-              value={value.iconUrl as string | File}
+              value={value.iconUrl as File}
             />
           ) : (
             <InlineStack gap="1000" align="center">

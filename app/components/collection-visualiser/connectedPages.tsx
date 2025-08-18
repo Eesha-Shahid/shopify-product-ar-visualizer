@@ -11,7 +11,7 @@ export interface PageItem extends Omit<Product,
   id: number,
   thumbnail?: string;
   disabled?: boolean;
-  type: 'standalone' | 'product'
+  type: 'page' | 'product'
 };
 
 type ConnectedPagesProps = {
@@ -31,10 +31,9 @@ type ConnectedPagesProps = {
 const ConnectedPages = ({ pages, connectedPages, query, action, isSubmitting}: ConnectedPagesProps) => {
   const [showModal, setShowModal] = useState<boolean>(false);
   const [selectedItems, setSelectedItems] = useState<PageItem[]>([]);
-  // const [selectAll, setSelectAll] = useState<boolean>();
   const resourceName = {
-    singular: 'page',
-    plural: 'pages'
+    singular: 'page / product',
+    plural: 'pages / products'
   }
 
   const [data, setData] = useState<{
@@ -65,7 +64,6 @@ const ConnectedPages = ({ pages, connectedPages, query, action, isSubmitting}: C
   useEffect(() => {
     if (showModal) {
       setSelectedItems(connectedPages);
-      // setSelectAll(pages.filter(page => !page.disabled).length === connectedPages.length)
     }
   }, [connectedPages, showModal]);
 
@@ -190,16 +188,7 @@ const ConnectedPages = ({ pages, connectedPages, query, action, isSubmitting}: C
                 }}
                 selectedItems={selectedItems.map((item) => item.id.toString())}
                 onSelectionChange={(newSelectedItems) => {
-                  console.log({ newSelectedItems })
                   if (newSelectedItems === 'All') return null
-                  // if (newSelectedItems.length === pages.length) {
-                  //   console.log("newSelectedItems.length === pages.length: ", newSelectedItems.length === pages.length)
-                  //   console.log({ selectAll })
-                  //   if (selectAll) {
-                  //     setSelectedItems([] as PageItem[])
-                  //   }
-                  //   setSelectAll(!selectAll)
-                  // }
                   const selectedIds = newSelectedItems.map(String);
                   const data = pages
                     .filter((page) => selectedIds.includes(String(page.id)) && !page.disabled)

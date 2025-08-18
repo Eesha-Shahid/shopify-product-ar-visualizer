@@ -3,6 +3,7 @@ import { generateConfiguratorEmail } from './templates/configurator-request';
 import type { ConfiguratorFormType, NewModelFormType } from 'app/models';
 import { generateNewModelEmail } from './templates/model-request';
 import { isValidEmail, prepareFailedResponse, prepareSuccessResponse } from 'app/utils';
+import { HttpError } from 'app/utils/error';
 
 sendgrid.setApiKey(process.env.SENDGRID_API_KEY || '');
 
@@ -30,28 +31,25 @@ export const sendEmail = async ({ subject, replyTo, text, html }: EmailData) => 
       html,
     };
     await sendgrid.send(msg);
-   return prepareSuccessResponse(null, "Email sent successfully")
+    return prepareSuccessResponse(null, "Email sent successfully")
   } catch (error: any) {
-    throw new Error(error.response.body.errors[0].message)
+    return prepareFailedResponse(error.response.body.errors[0].message, "Failed to Send Email")
   }
 };
 
 export const sendCustomConfiguratorEmail = async (configuratorData: ConfiguratorFormType & { shop: string }) => {
   const { firstName, lastName, email, phone, message, shop } = configuratorData;
 
-  // Validation
-  if (!firstName || !lastName || !email || !phone || !message || !shop) {
-    return prepareFailedResponse({ error: 'Missing required fields'}, "Failed to Send Configurator Email", 400)
-  }
-
-  // Email validation
-  if (!isValidEmail(email)) {
-    return prepareFailedResponse({ error: 'Invalid email format'}, "Failed to Send Configurator Email", 400)
-  }
-
-  const { html, text } = generateConfiguratorEmail(configuratorData);
-
   try {
+    if (!firstName || !lastName || !email || !phone || !message || !shop) {
+      throw new HttpError('Missing required fields', 400)
+    }
+
+    if (!isValidEmail(email)) {
+      throw new HttpError('Invalid email format', 400)
+    }
+
+    const { html, text } = generateConfiguratorEmail(configuratorData);
     await sendEmail({
       subject: `ShopXR 3D Product Configurator Request`,
       replyTo: {
@@ -63,6 +61,9 @@ export const sendCustomConfiguratorEmail = async (configuratorData: Configurator
     });
     return prepareSuccessResponse(null, 'Configurator Email sent successfully');
   } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
     return prepareFailedResponse(error, "Failed to Send Configurator Email")
   }
 }
@@ -71,16 +72,16 @@ export const sendNewModelRequest = async(newModelData: NewModelFormType & { shop
   const { firstName, lastName, email, phone, products, message, shop } = newModelData;
 
   if (!firstName || !lastName || !email || !phone || !message || !shop) {
-    return prepareFailedResponse({ error: 'Missing required fields'}, "Failed to Send New Model Request", 400)
+    throw new HttpError('Missing Required Fields', 400)
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
-    return prepareFailedResponse({ error: 'Invalid email format'}, "Failed to Send New Model Request", 400)
+    throw new HttpError('Invalid Email Format', 400)
   }
 
   if (!products || !Array.isArray(products) || products.length === 0) {
-    return prepareFailedResponse({ error: 'Atleast one product is required!'}, "Failed to Send New Model Request", 400)
+    throw new HttpError('Atleast one product is required!', 400)
   }
   
   try {
@@ -96,6 +97,9 @@ export const sendNewModelRequest = async(newModelData: NewModelFormType & { shop
     });
     return prepareSuccessResponse(null, 'New Model Request sent successfully');
   } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
     return prepareFailedResponse(error, "Failed to Send New Model Request")
   }
 }

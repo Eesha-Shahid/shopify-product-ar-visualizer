@@ -1,6 +1,6 @@
 import { BlockStack, Card, FormLayout, Text } from "@shopify/polaris"
 import { imperialLabels, metricLabels } from "app/constants"
-import { CustomTabs } from "..";
+import { CustomTabs } from "app/components";
 
 export interface MeasurementUnitsProps {
   value: {

@@ -1,8 +1,29 @@
-import { Modal, TitleBar } from "@shopify/app-bridge-react";
-import { BlockStack, EmptyState, Text, InlineStack, ResourceItem, ResourceList, Thumbnail, Button, Box, Divider, TextField } from "@shopify/polaris";
-import type { IProductVisualiser } from "app/models";
 import { useCallback, useEffect, useState } from "react";
-import SortableList from "../SortableList";
+
+import { 
+  Modal, 
+  TitleBar 
+} from "@shopify/app-bridge-react";
+
+import { 
+  BlockStack, 
+  EmptyState, 
+  Text, 
+  InlineStack, 
+  ResourceItem, 
+  ResourceList, 
+  Thumbnail, 
+  Button, 
+  Box, 
+  Divider, 
+  TextField 
+} from "@shopify/polaris";
+
+import { SortableList } from "app/components";
+
+// Types
+import type { IProductVisualiser } from "app/models";
+import { getFileUrl } from "app/utils";
 
 type ConnectedVisualisersProps = {
   connectedVisualisers: IProductVisualiser[];
@@ -67,7 +88,7 @@ const ConnectedVisualisers = ({
         return {
           ...connected,
           name: match?.name || connected.name || "",
-          thumbnail: match?.thumbnail || connected.thumbnail || "",
+          thumbnail: match?.thumbnailFile || connected.thumbnailFile || "",
         };
       }).filter((visualiser) =>
         visualiser.name.toLowerCase().includes((queryState.outerQuery ?? '').toLowerCase())
@@ -116,7 +137,8 @@ const ConnectedVisualisers = ({
         value: data.transformedConnectedVisualisers.map((visualiser) => ({        
           ...visualiser,
           title: visualiser.name ?? "",
-          url: typeof visualiser.thumbnail === "string" || visualiser.thumbnail == null ? visualiser.thumbnail ?? "" : "",
+          // url: typeof visualiser.thumbnailFile === "string" || visualiser.thumbnailFile == null ? visualiser.thumbnailFile ?? "" : "",
+          url: getFileUrl(visualiser.thumbnailFile) as string,
           status: visualiser.status
         })),
         onChange: (items) => handleChange(items as unknown as IProductVisualiser[], 'transformedConnectedVisualisers')
@@ -158,7 +180,7 @@ const ConnectedVisualisers = ({
                 resourceName={{ singular: 'product', plural: 'products' }}
                 items={data.filteredVisualisers}
                 renderItem={(item, _id, index) => {
-                  const {id, thumbnail, name} = item;
+                  const {id, thumbnailFile, name} = item;
 
                   return (
                     <ResourceItem
@@ -170,7 +192,7 @@ const ConnectedVisualisers = ({
                         <Thumbnail 
                           size='small' 
                           alt={name}
-                          source={thumbnail as string} />
+                          source={getFileUrl(thumbnailFile) as string} />
                         <Text variant="bodyMd" fontWeight="bold" as="h3">
                           {name}
                         </Text>

@@ -1,6 +1,5 @@
 generator client {
   provider = "prisma-client-js"
-  // output   = "../app/generated/client"
   output   = "../node_modules/.prisma/client"
 }
 
@@ -27,13 +26,25 @@ model Session {
   emailVerified Boolean?  @default(false)
 }
 
+model File {
+  id        String   @id
+  url       String
+  createdAt DateTime @default(now())
+
+  thumbnail ProductVisualiser? @relation("Thumbnail")
+  icon      Variant?           @relation("Icon")
+  glbFile   Variant?           @relation("Glb")
+  usdzFile  Variant?           @relation("Usdz")
+}
+
 model ProductVisualiser {
   id                    Int                                         @id @default(autoincrement())
   name                  String
   metricUnit            String
   imperialUnit          String
   status                String
-  thumbnail             String
+  thumbnailId           String?                                     @unique
+  thumbnailFile         File?                                       @relation("Thumbnail", fields: [thumbnailId], references: [id])
   createdAt             DateTime                                    @default(now())
   connectedProducts     ConnectedProduct[]
   variants              Variant[]
@@ -43,12 +54,15 @@ model ProductVisualiser {
 model Variant {
   id                  Int               @id @default(autoincrement())
   name                String
-  productVisualiserId Int
-  iconUrl             String?
   iconColour          String?
-  glbFile             String
-  usdzFile            String?
+  iconId              String?           @unique
+  iconFile            File?             @relation("Icon", fields: [iconId], references: [id])
+  glbFileId           String?           @unique
+  glbFile             File?             @relation("Glb", fields: [glbFileId], references: [id])
+  usdzFileId          String?           @unique
+  usdzFile            File?             @relation("Usdz", fields: [usdzFileId], references: [id])
   createdAt           DateTime          @default(now())
+  productVisualiserId Int
   productVisualiser   ProductVisualiser @relation(fields: [productVisualiserId], references: [id])
 }
 

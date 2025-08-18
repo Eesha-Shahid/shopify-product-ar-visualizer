@@ -1,6 +1,6 @@
 import type { GeneralSettings } from '@prisma/client';
 import { prepareSuccessResponse, prepareFailedResponse } from 'app/utils';
-import db from '../utils/db.server';
+import db from 'app/utils/db.server';
 
 const getGeneralSettings = async () => {
   try {

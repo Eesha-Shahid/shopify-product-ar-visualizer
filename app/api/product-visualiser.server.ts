@@ -1,469 +1,450 @@
-import { redirect } from '@remix-run/node';
-import { authenticate } from 'app/shopify.server';
-import { FileUploadType, StatusType } from 'app/constants/enums';
-import db from 'app/utils/db.server'
-import type { IProductVisualiser, Variant } from 'app/models';
-import type { Product } from '@shopify/app-bridge-react';
-import { uploadFIle } from 'app/routes/product.server';
+import db from "app/utils/db.server";
+import { FileUploadType, StatusType } from "app/constants/enums";
+import { Variant } from "@prisma/client";
+import {
+  addConnectedProducts,
+  deleteCollectionVisualisersByProductVisualiserID,
+  deleteConnectedProducts,
+  deleteFiles,
+  deleteVariants,
+  uploadFile,
+} from "app/api";
+import {
+  prepareSuccessResponse,
+  prepareFailedResponse,
+  resolveAll,
+} from "app/utils";
 
-async function getOtherConnectedProducts(visualiserID?: number) {
-  if (visualiserID) {
-    return await db.connectedProduct.findMany({
-      where: {
-        productVisualiserId: {
-          not: visualiserID
-        }
-      }
-    })
-  }
-  else {
-    return await db.connectedProduct.findMany()
-  }
-}
+// Types
+import type { CustomFile, IProductVisualiser, IVariant } from "app/models";
+import { HttpError } from "app/utils/error";
 
-async function fetchConnectedProducts(visualiserID: number) {
-  return await db.connectedProduct.findMany({
-    where: {
-      productVisualiserId: visualiserID
-    }
-  })
-}
-
-async function fetchProductList(request: Request, visualiserID?: number) {
-  const { admin } = await authenticate.admin(request);
-
-  const GET_PRODUCTS = `
-    query GetProducts($first: Int!) {
-      products(first: $first) {
-        nodes {
-          id
-          title
-          onlineStorePreviewUrl
-          vendor
-          status
-          featuredMedia {
-            preview {
-              image {
-                url
-              }
-            }
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  `;
-
-  const response: Response = await admin.graphql(GET_PRODUCTS, {
-    variables: {
-      first: 250,
-    },
-  });
-
-  const productsRaw = await response.json();
-  const productsData = productsRaw.data.products.nodes;
-
-  const connectedProducts = await getOtherConnectedProducts(visualiserID);
-
-  let products = productsData
-    .map((product: any) => ({
-      ...product,
-      thumbnail: product.featuredMedia?.preview?.image?.url,
-    }));
-
-  if (visualiserID) {
-    products = products.filter((product: Product) =>
-      !connectedProducts.some((connectedProduct) => String(connectedProduct.id) === String(product.id))
-    );
-  }
-
-  return Response.json(products);
-}
-
-async function removeConnectedProduct(visualiserID: number, productID: string | null) {
-  if (!productID) {
-    return Response.json({ error: "Missing product ID" }, { status: 400 });
-  }
-
-  await db.connectedProduct.delete({
-    where: {
-      id_productVisualiserId: {
-        id: productID,
-        productVisualiserId: visualiserID,
-      },
-    },
-  });
-
-  return Response.json({ status: 200 });
-}
-
-async function addConnectedProducts(visualiserID: number, productIDs: string[]) {
+const getProductVisualisers = async (): Promise<Response> => {
   try {
-    if (!Array.isArray(productIDs)) {
-      throw new Error("Invalid Product IDs");
-    }
-
-    for (const productId of productIDs) {
-      await db.connectedProduct.create({
-        data: {
-          id: productId,
-          productVisualiserId: visualiserID,
+    const data = await db.productVisualiser.findMany({
+      where: {
+        status: {
+          not: StatusType.Disabled,
         },
-      });
-    }
-
-    return Response.json({ status: 200 });
+      },
+      include: {
+        connectedProducts: true,
+        thumbnailFile: true,
+        variants: {
+          include: {
+            iconFile: true,
+            glbFile: true,
+            usdzFile: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+    return prepareSuccessResponse(data, "Product Visualisers Fetched Successfully");
   } catch (error) {
-    console.error("Error in addConnectedProducts:", error);
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unknown error occurred in addConnectedProducts." },
-      { status: 500 }
-    );
+    return prepareFailedResponse(error, "Failed to Fetch Product Visualisers");
   }
-}
+};
 
-async function updateConnectedProducts(visualiserID: number, newConnections: string[], removedConnections: string[]) {
-  if (!Array.isArray(newConnections) || !Array.isArray(removedConnections)) {
-    throw new Error("Invalid Form Data");
-  }
-
-  for (const productId of newConnections) {
-    await db.connectedProduct.create({
-      data: {
-        id: productId,
-        productVisualiserId: visualiserID,
-      },
-    });
-  }
-
-  for (const productId of removedConnections) {
-    await db.connectedProduct.delete({
-      where: {
-        id_productVisualiserId: {
-          id: productId,
-          productVisualiserId: visualiserID,
+const getProductVisualiserByID = async (
+  visualiserID: number,
+): Promise<Response> => {
+  try {
+    const data = await db.productVisualiser.findUnique({
+      where: { id: visualiserID },
+      include: {
+        thumbnailFile: true,
+        variants: {
+          include: {
+            iconFile: true,
+            glbFile: true,
+            usdzFile: true,
+          },
         },
       },
     });
+    if (!data) {
+      throw new HttpError("Visualiser Not Found", 400);
+    }
+    return prepareSuccessResponse(data, "Product Visualiser Fetched Successfully",);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
+    return prepareFailedResponse(error, "Failed to Fetch Product Visualiser");
   }
+};
 
-  return Response.json({ status: 200 })
-}
-
-async function fetchProductVisualisers() {
-  return await db.productVisualiser.findMany({
-    where: {
-      status: {
-        not: StatusType.Disabled
-      }
-    },
-    include: {
-      connectedProducts: true,
-      variants: true,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
-}
-
-async function fetchProductVisualiser(visualiserID: number) {
-  return await db.productVisualiser.findFirst({
-    where: { id: visualiserID },
-    include: {
-      variants: true,
-    },
-  });
-}
-
-async function createProductVisualiser(request: Request, 
-  productVisualiser: Omit<IProductVisualiser, 'connectedProducts' | 'id'> 
-  & { connectedProducts: string[] }) {
+const createProductVisualiser = async (
+  request: Request,
+  productVisualiser: Omit<IProductVisualiser, "connectedProducts" | "id"> & {
+    connectedProducts: string[];
+  },
+): Promise<Response> => {
   try {
-
-    console.log("Testing name...")
-    if (productVisualiser.name === '') {
-      return Response.json(
-        { error: "Visualiser name cannot be empty!" },
-        { status: 400 }
-      );
+    if (productVisualiser.name === "") {
+      throw new HttpError("Visualiser name cannot be empty!", 400)
     }
 
-    // Upload Thumbnail
-    console.log("Uploading thumbnail...")
-    const thumbnailResponse = await uploadFIle(
-      request, 
-      productVisualiser.thumbnail as File, 
-      `Thumbnail Image`,
-      FileUploadType.Image
-    );  
-    const thumbnailUrl = await thumbnailResponse.json();
+    if (!productVisualiser.thumbnailFile?.url) {
+      throw new HttpError("Thumbnail is required!", 400)
+    }
 
+    const [uploadedThumbnail] = await resolveAll([
+      uploadFile(
+        request,
+        productVisualiser.thumbnailFile?.url as File,
+        `Thumbnail Image`,
+        FileUploadType.Image,
+      ),
+    ]);
+    if (uploadedThumbnail.error) {
+      throw new Error(uploadedThumbnail.error)
+    }
 
-    // Upload Variant Files
     const variantsWithUploadedFiles = await Promise.all(
       productVisualiser.variants.map(async (variant) => {
-        console.log({ variant })
-        let glbUrl: string = "";
-        let usdzUrl: string = "";
-        let iconUrl: string = "";
+        let uploadedGlb: { id: string; url: string } | null = null;
+        let uploadedUsdz: { id: string; url: string } | null = null;
+        let uploadedIcon: { id: string; url: string } | null = null;
 
-        if (variant.glbFile) {
-          console.log("Uploading glbfile...")
-          const glbResponse = await uploadFIle(
-            request,
-            variant.glbFile as File,
-            `GLB File`,
-            FileUploadType.Glb
-          );
-          glbUrl = await glbResponse.json();
+        if (variant.glbFile?.url) {
+          const [glbResponse] = await resolveAll([
+            uploadFile(
+              request,
+              (variant.glbFile as CustomFile).url as File,
+              "GLB File",
+              FileUploadType.Glb,
+            ),
+          ]);
+
+          if (glbResponse.error) {
+            throw new Error(glbResponse.error)
+          }
+          uploadedGlb = glbResponse.data;
         }
 
-        if (variant.usdzFile) {
-          console.log("Uploading usdzfile...")
-          const usdzResponse = await uploadFIle(
-            request,
-            variant.usdzFile as File,
-            `USDZ File`,
-            FileUploadType.Usdz
-          );
-          usdzUrl = await usdzResponse.json();
+        if (variant.usdzFile?.url) {
+          const [usdzResponse] = await resolveAll([
+            uploadFile(
+              request,
+              (variant.usdzFile as CustomFile).url as File,
+              "USDZ File",
+              FileUploadType.Usdz,
+            ),
+          ]);
+          if (usdzResponse.error) {
+            throw new Error(usdzResponse.error)
+          }
+          uploadedUsdz = usdzResponse.data;
         }
 
-        if (variant.iconUrl) {
-          console.log("Uploading icon...")
-          const iconResponse = await uploadFIle(
-            request,
-            variant.iconUrl as File,
-            `Icon File`,
-            FileUploadType.Image
-          );
-          iconUrl = await iconResponse.json();
+        if (variant.iconFile?.url) {
+          const [iconResponse] = await resolveAll([
+            uploadFile(
+              request,
+              (variant.iconFile as CustomFile).url as File,
+              "Icon File",
+              FileUploadType.Image,
+            )
+          ]);
+          if (iconResponse.error) {
+            throw new Error(iconResponse.error)
+          }
+          uploadedIcon = iconResponse.data;
         }
 
         return {
           name: variant.name,
-          iconColour: iconUrl as string ? null : variant.iconColour,
-          iconUrl: iconUrl,
-          glbFile: glbUrl,
-          usdzFile: usdzUrl
+          iconColour: uploadedIcon ? null : variant.iconColour,
+          iconFile: uploadedIcon
+            ? { connect: uploadedIcon }
+            : undefined,
+          glbFile: uploadedGlb
+            ? { connect: uploadedGlb }
+            : undefined,
+          usdzFile: uploadedUsdz
+            ? { connect: uploadedUsdz }
+            : undefined,
         };
-      })
+      }) as unknown as Variant[],
     );
 
-    // Create Product Visualiser in DB
-    console.log("Creating visualiser...")
     const visualiser = await db.productVisualiser.create({
       data: {
         name: productVisualiser.name,
         metricUnit: productVisualiser.metricUnit,
         imperialUnit: productVisualiser.imperialUnit,
         status: productVisualiser.status,
-        thumbnail: thumbnailUrl,
-        variants: {
-          create: variantsWithUploadedFiles
-        }
-      }
+        thumbnailFile: uploadedThumbnail.data
+          ? { connect: uploadedThumbnail.data }
+          : undefined,
+        variants: { create: variantsWithUploadedFiles },
+      },
     });
 
-    console.log("Connecting products...")
-    // Add connected products
-    await addConnectedProducts(visualiser.id, productVisualiser.connectedProducts);
-
-    return redirect("/app/product-visualisers");
+    const [connectedProducts] = await resolveAll([ addConnectedProducts(visualiser.id, productVisualiser.connectedProducts) ]);
+    if (connectedProducts.error) {
+      throw new Error(connectedProducts.error)
+    }
+    return prepareSuccessResponse(visualiser, "Product Visualiser Created Successfully",);
   } catch (error) {
-      console.error("Error in createProductVisualiser:", error);
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
 
-      return Response.json(
-      { error: error instanceof Error ? error.message : "Unknown error occurred in addConnectedProducts." },
-      { status: 500 }
-    );
+    return prepareFailedResponse(error, "Failed to Create Product Visualiser");
   }
-}
+};
 
-async function updateProductVisualiser(
-    request: Request,
-    productVisualiser: Omit<IProductVisualiser, 'connectedProducts'>, 
-    previousVariants: Variant[]) {
-
-  if (productVisualiser.name === '') {
-    return Response.json({ error: 'Visualiser name can not be empty!' },{ status: 400 });
-  }
-
-  const previousIds = new Set(previousVariants.map(v => v.id));
-  const updatedIds = new Set(productVisualiser.variants.filter(v => v.id).map(v => v.id!));
-
-  if (!Array.isArray(productVisualiser.variants) || !Array.isArray(previousVariants)) {
-    throw new Error("Invalid Form Data");
-  }
-
-  let thumbnailUrl: string | null = null;
-  if (typeof productVisualiser.thumbnail === 'string') {
-    thumbnailUrl = productVisualiser.thumbnail
-  }
-  else {
-    console.log("Uploading thumbnail...")
-    const thumbnailResponse = await uploadFIle(
-      request, 
-      productVisualiser.thumbnail as File, 
-      `Thumbnail Image`,
-      FileUploadType.Image
-    );  
-    thumbnailUrl = await thumbnailResponse.json();
-  }
-
-  const variantsWithFiles = await Promise.all(
-    productVisualiser.variants.map(async (variant) => {
-      let glbUrl: string | null = null;
-      let usdzUrl: string | null = null;
-      let iconUrl: string | null = null;
-
-      // GLB File
-      if (typeof variant.glbFile === "string") {
-        glbUrl = variant.glbFile;
-      } else if (variant.glbFile instanceof File) {
-        console.log("Uploading GLB file...");
-        const glbResponse = await uploadFIle(
-          request,
-          variant.glbFile,
-          "GLB File",
-          FileUploadType.Glb
-        );
-        const uploadedGlb = await glbResponse.json();
-        glbUrl = uploadedGlb;
-      } else if (variant.glbFile === null) {
-        glbUrl = null;
-      }
-
-      // USDZ File
-      if (typeof variant.usdzFile === "string") {
-        usdzUrl = variant.usdzFile;
-      } else if (variant.usdzFile instanceof File) {
-        console.log("Uploading USDZ file...");
-        const usdzResponse = await uploadFIle(
-          request,
-          variant.usdzFile,
-          "USDZ File",
-          FileUploadType.Usdz
-        );
-        const uploadedUsdz = await usdzResponse.json();
-        usdzUrl = uploadedUsdz;
-      } else if (variant.usdzFile === null) {
-        usdzUrl = null;
-      }
-
-      // Icon URL
-      if (typeof variant.iconUrl === "string") {
-        iconUrl = variant.iconUrl;
-      } else if (variant.iconUrl instanceof File) {
-        console.log("Uploading Icon file...");
-        const iconResponse = await uploadFIle(
-          request,
-          variant.iconUrl,
-          "Icon File",
-          FileUploadType.Image
-        );
-        const uploadedIcon = await iconResponse.json();
-        iconUrl = uploadedIcon;
-      } else if (variant.iconUrl === null) {
-        iconUrl = null;
-      }
-
-      return {
-        ...variant,
-        glbFile: glbUrl,
-        usdzFile: usdzUrl,
-        iconUrl: iconUrl,
-      };
-    })
-  );
-
-  const toCreate = variantsWithFiles
-    .filter(v => !v.id || !previousIds.has(v.id))
-    .map(v => ({
-      name: v.name,
-      iconColour: v.iconUrl as string ? null : v.iconColour,
-      iconUrl: v.iconUrl as string,
-      glbFile: v.glbFile as string,
-      usdzFile: v.usdzFile as string,
-    }));
-
-  const toUpdate = variantsWithFiles
-    .filter(v => v.id && previousIds.has(v.id))
-    .map(v => ({
-      where: { id: v.id! },
-      data: {
-        name: v.name,
-        iconColour: v.iconColour,
-        iconUrl: v.iconUrl as string,
-        glbFile: v.glbFile as string,
-        usdzFile: v.usdzFile as string,
-      },
-    }));
-
-
-  const toDelete = previousVariants
-    .filter(v => !updatedIds.has(v.id))
-    .map(v => ({ id: v.id }));
-
-  await db.productVisualiser.update({
-    where: { id: productVisualiser.id },
-    data: {
-      name: productVisualiser.name,
-      metricUnit: productVisualiser.metricUnit,
-      imperialUnit: productVisualiser.imperialUnit,
-      status: productVisualiser.status,
-      thumbnail: thumbnailUrl as string,
-      variants: {
-        update: toUpdate,
-        create: toCreate,
-        delete: toDelete,
-      },
-    },
-  });
-
-  return redirect("/app/product-visualisers");
-}
-
-async function deleteProductVisualiser(visualiserID: number | null) {
-  if (!visualiserID) {
-    return Response.json({ error: "Missing visualiser ID" }, { status: 400 });
-  }
-
-  await db.collectionVisualisersOnProductVisualisers.deleteMany({
-    where: { productVisualiserId: visualiserID },
-  });
-
-  // Delete Connected Products
-  await db.connectedProduct.deleteMany({
-    where: {
-      productVisualiserId: visualiserID,
-    },
-  });
-
-  // Delete Related Variants
-  await db.variant.deleteMany({
-    where: {
-      productVisualiserId: visualiserID,
-    },
-  });
-
-  // Now Delete the ProductVisualiser
-  await db.productVisualiser.delete({
-    where: {
-      id: visualiserID,
-    },
-  });
-
-  return redirect("/app/product-visualisers");
-}
-
-async function disableProductVisualisers(removeIds: number[]) {
+const updateProductVisualiser = async (
+  request: Request,
+  productVisualiser: Omit<IProductVisualiser, "connectedProducts">,
+  previousVisualiser: {
+    thumbnailId: string;
+    variants: IVariant[];
+  },
+): Promise<Response> => {
   try {
-    const updated = await db.productVisualiser.updateMany({
+    if (!productVisualiser.name || productVisualiser.name === "") {
+      throw new HttpError(
+        "Visualiser name cannot be empty!",
+        400,
+      );
+    }
+
+    if (
+      !Array.isArray(productVisualiser.variants) ||
+      !Array.isArray(previousVisualiser.variants)
+    ) {
+      throw new HttpError("Invalid Form Data", 400);
+    }
+
+    const previousIds = new Set(previousVisualiser.variants.map((v) => v.id));
+    const updatedIds = new Set(
+      productVisualiser.variants.filter((v) => v.id).map((v) => v.id!),
+    );
+    const fileIdsToDelete: string[] = [];
+
+    let uploadedThumbnail: any = undefined;
+    if (productVisualiser.thumbnailFile?.url instanceof File) {
+      const [ thumbResponse ] = await resolveAll([
+        uploadFile(
+          request,
+          productVisualiser.thumbnailFile.url,
+          `Thumbnail Image`,
+          FileUploadType.Image,
+        )
+      ]);
+      if (thumbResponse.error) {
+        throw new Error(thumbResponse.error)
+      }
+      uploadedThumbnail = thumbResponse.data;
+      fileIdsToDelete.push(previousVisualiser.thumbnailId);
+    }
+
+    const processedVariants = await Promise.all(
+      productVisualiser.variants.map(async (variant) => {
+        const uploaded: Record<"glbFile" | "usdzFile" | "iconFile", any> = {
+          glbFile: undefined,
+          usdzFile: undefined,
+          iconFile: undefined,
+        };
+
+        const fileConfig = [
+          {
+            key: "glbFile" as const,
+            label: "GLB file",
+            type: FileUploadType.Glb,
+          },
+          {
+            key: "usdzFile" as const,
+            label: "USDZ file",
+            type: FileUploadType.Usdz,
+          },
+          {
+            key: "iconFile" as const,
+            label: "Icon file",
+            type: FileUploadType.Image,
+          },
+        ];
+
+        for (const { key, label, type } of fileConfig) {
+          const fileData = variant[key] as CustomFile;
+
+          if (fileData?.url && fileData.url instanceof File) {
+            if (fileData.id) {
+              fileIdsToDelete.push(fileData.id);
+            }
+            const [ uploadedFile ] = await resolveAll([
+              uploadFile(
+                request,
+                fileData.url as File,
+                label,
+                type,
+              )
+            ]);
+            if (uploadedFile.error) {
+              throw new Error(uploadedFile.error)
+            }
+            uploaded[key] = uploadedFile.data;
+          }
+        }
+
+        return {
+          ...variant,
+          iconFile: uploaded.iconFile?.id
+            ? { connect: uploaded.iconFile }
+            : variant.iconFile?.id
+              ? { connect: variant.iconFile }
+              : undefined,
+          glbFile: uploaded.glbFile?.id
+            ? { connect: uploaded.glbFile }
+            : variant.glbFile?.id
+              ? { connect: variant.glbFile }
+              : undefined,
+          usdzFile: uploaded.usdzFile?.id
+            ? { connect: uploaded.usdzFile }
+            : variant.usdzFile?.id
+              ? { connect: variant.usdzFile }
+              : undefined,
+        };
+      }),
+    );
+
+    const toCreate = processedVariants
+      .filter((v) => !v.id || !previousIds.has(v.id))
+      .map((v) => ({
+        name: v.name,
+        iconColour: v.iconFile ? null : v.iconColour,
+        iconFile: v.iconFile,
+        glbFile: v.glbFile,
+        usdzFile: v.usdzFile,
+      }));
+
+    const toUpdate = processedVariants
+      .filter((v) => v.id && previousIds.has(v.id))
+      .map((v) => ({
+        where: { id: v.id! },
+        data: {
+          name: v.name,
+          iconColour: v.iconFile ? null : v.iconColour,
+          iconFile: v.iconFile,
+          glbFile: v.glbFile,
+          usdzFile: v.usdzFile,
+        },
+      }));
+
+    const toDelete = previousVisualiser.variants
+      .filter((v) => !updatedIds.has(v.id))
+      .map((v) => {
+        if (v.glbFile?.id) fileIdsToDelete.push(v.glbFile.id);
+        if (v.usdzFile?.id) fileIdsToDelete.push(v.usdzFile.id);
+        if (v.iconFile?.id) fileIdsToDelete.push(v.iconFile.id);
+        return { id: v.id };
+      });
+
+    await db.productVisualiser.update({
+      where: { id: productVisualiser.id },
+      data: {
+        name: productVisualiser.name,
+        metricUnit: productVisualiser.metricUnit,
+        imperialUnit: productVisualiser.imperialUnit,
+        status: productVisualiser.status,
+        thumbnailFile: uploadedThumbnail?.id
+          ? { connect: { id: uploadedThumbnail.id } }
+          : { connect: { id: previousVisualiser.thumbnailId } },
+        variants: {
+          update: toUpdate,
+          create: toCreate,
+          delete: toDelete,
+        },
+      },
+    });
+
+    const [ deleteResponse ] = await resolveAll([
+      deleteFiles(request, fileIdsToDelete, {
+        deleteFromDb: false,
+        deleteFromStorage: true,
+      })
+    ]);
+    if (deleteResponse.error) {
+      throw new Error(deleteResponse.error)
+    }
+    return prepareSuccessResponse(null, "Product Visualiser Updated Successfully",);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
+    return prepareFailedResponse(error, "Failed to Update Product Visualiser");
+  }
+};
+
+const deleteProductVisualiser = async (
+  request: Request,
+  visualiserID: number | null,
+): Promise<Response> => {
+  try {
+    if (!visualiserID) {
+      throw new HttpError("Missing Visualiser ID", 400);
+    }
+
+    const [visualiser] = await resolveAll([
+      getProductVisualiserByID(visualiserID),
+    ]);
+    if (visualiser.error) {
+      throw new Error(visualiser.error)
+    }
+
+    const fileIdsToDelete: string[] = [];
+    if (visualiser.data.thumbnailFile?.id)
+      fileIdsToDelete.push(visualiser.data.thumbnailFile.id);
+    for (const variant of visualiser.data.variants) {
+      if (variant.iconFile?.id) fileIdsToDelete.push(variant.iconFile.id);
+      if (variant.glbFile?.id) fileIdsToDelete.push(variant.glbFile.id);
+      if (variant.usdzFile?.id) fileIdsToDelete.push(variant.usdzFile.id);
+    }
+
+    const [deleteColVisResponse, deleteProductResponse, deleteVarResponse] = await resolveAll([
+      deleteCollectionVisualisersByProductVisualiserID(visualiserID),
+      deleteConnectedProducts(visualiserID),
+      deleteVariants(visualiserID),
+    ]);
+
+    if (deleteColVisResponse.error) {
+      throw new Error(deleteColVisResponse.error)
+    }
+    else if (deleteProductResponse.error) {
+      throw new Error(deleteProductResponse.error)
+    }
+    else if (deleteVarResponse.error) {
+      throw new Error(deleteVarResponse.error)
+    }
+
+    await db.productVisualiser.delete({
+      where: { id: visualiserID },
+    });
+
+    const [deleteFileResponse] =  await resolveAll([ deleteFiles(request, fileIdsToDelete) ]);
+    if (deleteFileResponse.error) {
+      throw new Error(deleteFileResponse.error)
+    }
+    return prepareSuccessResponse(null, "Product Visualiser Deleted Successfully");
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
+    return prepareFailedResponse(error, "Failed to Delete Product Visualiser");
+  }
+};
+
+const disableProductVisualisers = async (
+  removeIds: number[],
+): Promise<Response> => {
+  try {
+    await db.productVisualiser.updateMany({
       where: {
         id: {
           in: removeIds,
@@ -473,27 +454,17 @@ async function disableProductVisualisers(removeIds: number[]) {
         status: StatusType.Disabled,
       },
     });
-    return updated;
+    return prepareSuccessResponse(null, "Disabled Product Visualisers Successfully");
   } catch (error) {
-    console.error("Failed to disable visualisers:", error);
-    return Response.json(
-      { error: `Failed to disable visualisers:, error`},
-      { status: 500 }
-    );
+    return prepareFailedResponse(error, "Failed to Disable Product Visualisers");
   }
-}
+};
 
 export {
-  getOtherConnectedProducts,
-  fetchConnectedProducts,
-  fetchProductList,
-  removeConnectedProduct,
-  addConnectedProducts,
-  updateConnectedProducts,
-  fetchProductVisualisers,
-  fetchProductVisualiser,
+  getProductVisualisers,
+  getProductVisualiserByID,
   createProductVisualiser,
   updateProductVisualiser,
   deleteProductVisualiser,
-  disableProductVisualisers
-}
+  disableProductVisualisers,
+};

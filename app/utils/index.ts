@@ -1,19 +1,52 @@
 import { planDetails, tableLabels } from "app/constants";
-import { FilterKeys } from "app/constants/enums";
-import { getExampleNumber } from 'libphonenumber-js';
-import metadata from 'libphonenumber-js/metadata.full.json';
-import countries from 'world-countries'
+import { AcceptedFileType, FilterKeys } from "app/constants/enums";
 import type { PlanType } from "app/constants/enums";
-import type { IProductVisualiser, Variant, ConfiguratorFormType, NewModelFormType } from "app/models";
-import type { CountryCode, Examples} from 'libphonenumber-js';
+import type { 
+  IProductVisualiser, 
+  IVariant, 
+  ConfiguratorFormType, 
+  NewModelFormType, 
+  CustomFile
+} from "app/models";
 
-export const prepareSuccessResponse = (data: any, message: string, status: number = 200) => {
-  return Response.json({ message, data }, { status });
+export type ResponsePayload<T> = {
+  data: T;
+  message?: string | null;
+  status?: number;
+  error?: string;
 };
 
-export const prepareFailedResponse = (error: unknown, message: string, status: number = 500) => {
+export const prepareSuccessResponse = <T>(
+  data: T,
+  message: string | null = "OK",
+  status: number = 200
+) => {
+  return Response.json(
+    { message, data },
+    { status }
+  );
+};
+
+export const prepareFailedResponse = (error: unknown, message: string | null, status: number = 500) => {
   const errorMessage = error instanceof Error ? error.message : String(error);
-  return Response.json({ message, error: errorMessage }, { status });
+  return Response.json({ message: message ?? getStatusText(status), error: errorMessage }, { status });
+};
+
+export const resolveAll = async(promises: Promise<Response>[]) => {
+  const responses = await Promise.all(promises);
+  return await Promise.all(responses.map(r => r.json()));
+}
+
+
+const getStatusText = (status: number): string => {
+  switch (status) {
+    case 400: return "Bad Request";
+    case 401: return "Unauthorized";
+    case 403: return "Forbidden";
+    case 404: return "Not Found";
+    case 500: return "Internal Server Error";
+    default: return "Error";
+  }
 };
 
 export const capitalize = (s: string) =>
@@ -56,7 +89,7 @@ export const validateVisualiserField = (key: keyof IProductVisualiser, value: an
       let fieldString: string | null = null;
 
       for (let i = 0; i < value.length; i++) {
-        const variant: Variant = value[i];
+        const variant: IVariant = value[i];
         if (!variant.name || variant.name.trim() === '') {
           keyString = 'variants';
           errorString = `Name is required!`;
@@ -64,7 +97,7 @@ export const validateVisualiserField = (key: keyof IProductVisualiser, value: an
           fieldString = 'name'
           break;
         }
-        if (!variant.glbFile) {
+        if (!variant.glbFile?.url) {
           keyString = 'variants';
           errorString = `Glb file is required!`;
           index = variant.id
@@ -83,14 +116,14 @@ export const validateVisualiserField = (key: keyof IProductVisualiser, value: an
       }
       
       return { valid: true };
-    case 'thumbnail':
-      if (typeof value === 'string' || value instanceof File) {
+    case 'thumbnailFile':
+      if (typeof value.url === 'string' || value.url instanceof File) {
         return {
           valid: true
         }
       }
       return {
-        key: 'thumbnail',
+        key: 'thumbnailFile',
         error: 'Thumbnail is required!'
       }
     default:
@@ -171,29 +204,7 @@ export const disambiguateLabel = (key: string, value: string | [number, number])
   }
 };
 
-export const sanitizeVariants = (
-  variants: Variant[],
-  prefix: string,
-  formData: FormData
-): Variant[] => {
-  variants.forEach((variant, index) => {
-    ['glbFile', 'usdzFile', 'iconUrl'].forEach((fileKey) => {
-      const file = variant[fileKey as keyof Variant];
-      if (file) {
-        formData.append(`${prefix}${capitalize(fileKey)}s[${index}]`, file as Blob);
-      }
-    });
-  });
-
-  return variants.map((variant) => ({
-    ...variant,
-    glbFile: null,
-    usdzFile: null,
-    iconUrl: null,
-  }));
-};
-
-export const getAllowedVisualiserCounts = (plan: PlanType) => {
+export const getVisualiserSkuLimit = (plan: PlanType) => {
   const firstFeature = planDetails[plan].features[0];
   if (/Unlimited/i.test(firstFeature)) {
     return -1;
@@ -203,43 +214,35 @@ export const getAllowedVisualiserCounts = (plan: PlanType) => {
   }
 }
 
-export const getPhoneNumberLength = (countryCode: string) => {
-  try {
-    const example = getExampleNumber(countryCode as CountryCode, metadata as unknown as Examples);
-    return example ? example.nationalNumber.length : 10;
-  } catch (error) {
-    return -1;
-  }
-};
-
-export type CountryOption = {
-  label: string;
-  value: string;
-  countryCode: string;
-  country: string;
-  phoneLength: number;
-};
-
-export const generateCountryOptions = () => {
-  return countries
-    .filter(country => country.idd?.root && country.idd?.suffixes?.length > 0)
-    .map(country => {
-      const dialCode = country.idd.root + (country.idd.suffixes[0] || '');
-      const phoneLength = getPhoneNumberLength(country.cca2);
-      return {
-        label: dialCode,
-        value: dialCode,
-        countryCode: country.cca2,
-        country: country.name.common,
-        phoneLength: phoneLength
-      } as CountryOption;
-    })
-    .sort((a, b) => a.country.localeCompare(b.country));
-};
-
 export const escapeSpecialRegExCharacters = ((value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 export const isValidEmail = (email: string) => {
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
   return emailRegex.test(email);
+}
+
+export const isFileFormatValid = (acceptedTypes: AcceptedFileType[], file: File): boolean => {
+  const name = file.name.toLowerCase();
+  const invalid3DModel = (acceptedTypes.includes(AcceptedFileType.GLB) || acceptedTypes.includes(AcceptedFileType.GLTF)) && (!name.endsWith('.glb') && !name.endsWith('.gltf'))
+  const invalidARModal = acceptedTypes.includes(AcceptedFileType.USDZ) && !name.endsWith('.usdz')
+  const invalidImage = (acceptedTypes.includes(AcceptedFileType.JPEG) || acceptedTypes.includes(AcceptedFileType.PNG)) && (!name.endsWith('.jpg') && !name.endsWith('.jpeg') && !name.endsWith('.png'))
+
+  if (invalid3DModel || invalidARModal || invalidImage) {
+    return false;
+  }
+
+  return true;
+};
+
+export function getFileUrl(file: CustomFile | File | null | undefined): string | undefined {
+  if (!file) return undefined;
+
+  // const url = (file as CustomFile)?.url ?? file;
+  const url = (file as CustomFile)?.url;
+
+  if (!url) return undefined;
+
+  return url instanceof File
+    ? window.URL.createObjectURL(url)
+    : (url as string);
 }

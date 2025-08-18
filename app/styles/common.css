@@ -1,0 +1,68 @@
+.flex-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.absolute,
+.dim,
+.dimensionLineContainer {
+  position: absolute;
+}
+
+.block,
+.dim,
+.dimensionLineContainer {
+  display: block;
+}
+
+.hide, 
+.dot {
+  display: none;
+}
+
+.inline-container {
+  position: relative;
+  display: inline-block;
+}
+
+.centered-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pointer {
+  cursor: pointer;
+}
+
+.border-none,
+.dim,
+.dimension {
+  border: none;
+}
+
+.pointer-none,
+.dim,
+.dimensionLineContainer {
+  pointer-events: none;
+}
+
+.font-sm {
+  font-size: 12px;
+}
+
+.font-md {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.font-white {
+  color: white;
+}
+
+.img-centered {
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}

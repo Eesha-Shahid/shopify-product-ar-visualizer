@@ -1,54 +1,71 @@
-import { prepareSuccessResponse, prepareFailedResponse, capitalize } from 'app/utils';
-import db from '../utils/db.server';
+import { prepareSuccessResponse, prepareFailedResponse, capitalize, resolveAll } from 'app/utils';
 import { StandalonePageType } from 'app/constants/enums';
-import { fetchProductList } from './product-visualiser.server';
+import { getProductList } from '.';
+import db from '../utils/db.server';
+
+// Types
 import type { PageSettings } from '@prisma/client';
 import type { Product } from 'app/components/product-visualiser/ConnectedProducts';
 import type { PageItem } from 'app/components/collection-visualiser/connectedPages';
+import { HttpError } from 'app/utils/error';
 
-const getPageSettings = async(pageID?: number) => {
+const getPageSettings = async(): Promise<Response> => {
   try {
-    let serialized;
-    if (pageID) {
-      const pageSettings = await db.pageSettings.findFirst({
-        where: { id: pageID },
-        include: {
-          collectionVisualiser: true
-        }
-      })
-      serialized = { ...pageSettings, id: pageID }
-    }
-    else {
-      const pageSettings = await db.pageSettings.findMany();
-      serialized = pageSettings.map(page => ({
-        ...page,
-        id: Number(page.id),
-        collectionVisualiserId: page.collectionVisualiserId ? Number(page.collectionVisualiserId) : null
-      }));
-    }
-    
-    return prepareSuccessResponse(serialized, 'Page Settings Fetched Successfully');
+    const pageSettings = await db.pageSettings.findMany();
+    const data = pageSettings.map((page: PageSettings) => ({
+      ...page,
+      id: Number(page.id),
+      collectionVisualiserId: page.collectionVisualiserId ? Number(page.collectionVisualiserId) : null
+    }));
+    return prepareSuccessResponse(data, 'Page Settings Fetched Successfully');
   } catch (error) {
     return prepareFailedResponse(error, 'Failed to Fetch Page Settings');
   }
 }
 
-const getConnectedPages = async (request: Request, visualiserID: number) => {
-  if (!visualiserID) {
-    return Response.json({ error: "Missing visualiser ID" }, { status: 400 });
-  }
-
+const getPageSettingsByID = async(pageID: number): Promise<Response> => {
   try {
-    const [productsResponse, pagesResponse] = await Promise.all([
-      fetchProductList(request),
-      getPageSettings()
-    ]);
+    if (!pageID) {
+      throw new HttpError("Missing page ID", 400)
+    }
+    const pageSettings = await db.pageSettings.findFirst({
+      where: { id: pageID },
+      include: {
+        collectionVisualiser: true
+      }
+    })
+    const data = { ...pageSettings, id: pageID }
+    return prepareSuccessResponse(data, 'Page Settings Fetched Successfully');
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
+    return prepareFailedResponse(error, 'Failed to Fetch Page Settings');
+  }
+}
 
-    const products: Product[] = await productsResponse.json();
-    const pages = (await pagesResponse.json()).data;
+const getConnectedPages = async (request: Request, visualiserID: number): Promise<Response> => {
+  try {
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
+
+    const [productsResponse, pagesResponse] = await resolveAll([
+      getProductList(request),
+      getPageSettings()
+    ])
+
+    if (productsResponse.error) {
+      throw new Error(productsResponse.error)
+    } else if (pagesResponse.error) {
+      throw new Error(pagesResponse.error)
+    }
+
+    const products: Product[] = productsResponse.data;
+    const pages: PageSettings[] = pagesResponse.data;
 
     const productGidSet = new Set(products.map(p => p.id));
-    const productPages = (pages as PageSettings[])
+    const productPages = pages
       .filter(page => productGidSet.has(`gid://shopify/Product/${page.id}`) && page.collectionVisualiserId === visualiserID)
       .map(page => {
         const matchedProduct = products.find(prod => prod.id === `gid://shopify/Product/${page.id}`);
@@ -63,7 +80,7 @@ const getConnectedPages = async (request: Request, visualiserID: number) => {
 
     const standalonePages = Object.values(StandalonePageType)
       .map((type) => {
-        const matched = (pages as PageSettings[]).find((page) => 
+        const matched = pages.find((page) => 
           page.title.toLowerCase() === type.toLowerCase() && 
           page.collectionVisualiserId === visualiserID
         ) 
@@ -75,7 +92,7 @@ const getConnectedPages = async (request: Request, visualiserID: number) => {
           title: matched.title,
           thumbnail: null,
           disabled: false,
-          type: 'standalone' as const,
+          type: 'page' as const,
         };
       })
       .filter(Boolean);
@@ -83,71 +100,131 @@ const getConnectedPages = async (request: Request, visualiserID: number) => {
     const connectedPages = [...standalonePages, ...productPages];
     return prepareSuccessResponse(connectedPages, 'Connected Pages Fetched Successfully'); 
   } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
     return prepareFailedResponse(error, 'Failed to Fetch Connected Pages');
+  }
+}
+
+const createConnectedPages = async(visualiserID: number, pages: PageItem[]): Promise<Response> => {
+  try {
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
+
+    if (!Array.isArray(pages)) {
+      throw new HttpError("Invalid Page Data", 400)
+    }
+
+    if (pages.length === 0) {
+      return prepareSuccessResponse(null, "Connected Pages Deleted Successfully")
+    }
+
+    const data = await db.pageSettings.createMany({
+      data: pages.map(page => ({
+        id: page.id,
+        title: page.title,
+        type: page.type,
+        collectionVisualiserId: visualiserID,
+      }))
+    });
+    return prepareSuccessResponse(data, "Connected Pages Created Successfully")
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
+    return prepareFailedResponse(error, "Failed to Create Connected Pages")
+  }
+}
+
+const deleteConnectedPages = async(visualiserID: number, pageIDs: number[]): Promise<Response> => {
+  try {
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
+
+    if (!Array.isArray(pageIDs)) {
+      throw new HttpError("Invalid Page Ids", 400)
+    }
+
+    if (pageIDs.length === 0) {
+      return prepareSuccessResponse(null, "Connected Pages Deleted Successfully")
+    }
+
+    const data = await db.pageSettings.deleteMany({
+      where: {
+        id: { in: pageIDs },
+        collectionVisualiserId: visualiserID,
+      },
+    });
+    return prepareSuccessResponse(data, "Connected Pages Deleted Successfully")
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
+    return prepareFailedResponse(error, "Failed to Delete Connected Pages")
   }
 }
 
 const updateConnectedPages = async (
   visualiserID: number,
-  selectedPages: PageItem[]
-) => {
-  if (!visualiserID) {
-    return Response.json({ error: "Missing visualiser ID" }, { status: 400 });
-  }
-
+  pages: PageItem[]
+): Promise<Response> => {
   try {
-    const pageResponse = await getPageSettings();
-    const allPages = (await pageResponse.json()).data as PageSettings[];
+    if (!visualiserID) {
+      throw new HttpError("Missing visualiser ID", 400)
+    }
+    const [ allPages ] = await resolveAll([ getPageSettings() ]);
+    if (allPages.error) {
+      throw new Error(allPages.error)
+    }
 
-    const updateIds = selectedPages.map(page => page.id);
-    const previousIds = allPages
+    const updateIds = new Set(pages.map(p => p.id));
+    const previousIds = (allPages.data as PageSettings[])
       .filter(page => page.collectionVisualiserId === visualiserID)
       .map(page => Number(page.id)); 
 
-    const toConnect = selectedPages.filter(page => !previousIds.includes(page.id));
-    const toDisconnect = previousIds.filter(id => !updateIds.includes(id));
+    const [deleteResponse, createResponse, updatedSettings ] = await resolveAll([
+      deleteConnectedPages(visualiserID, previousIds.filter(id => !updateIds.has(id))),
+      createConnectedPages(visualiserID, pages.filter(page => !previousIds.includes(page.id))),
+      getPageSettings(),
+    ].filter(Boolean) as Promise<Response>[]);
 
-    if (toDisconnect.length > 0) {
-      await db.pageSettings.deleteMany({
-        where: {
-          id: { in: toDisconnect },
-          collectionVisualiserId: visualiserID,
-        },
-      });
+    if (deleteResponse && deleteResponse.error) {
+      throw new Error(deleteResponse.error) 
+    }
+    else if (createResponse && createResponse.error) {
+      throw new Error(createResponse.error)
+    }
+    else if (updatedSettings.error) {
+      throw new Error(updatedSettings.error)
     }
 
-    if (toConnect.length > 0) {
-      await db.pageSettings.createMany({
-        data: toConnect.map(page => ({
-          id: page.id,
-          title: page.title,
-          type: page.type,
-          collectionVisualiserId: visualiserID,
-        }))
-      });
-    }
-
-    const updatedSettings = await db.pageSettings.findMany();
-    const safeSettings = updatedSettings.map((setting) => ({
-      ...setting,
-      id: Number(setting.id),
-    }));
-
-    return prepareSuccessResponse(safeSettings, 'Page Settings Updated Successfully');
+    return prepareSuccessResponse(updatedSettings.data, 'Page Settings Updated Successfully');
   } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
     return prepareFailedResponse(error, 'Failed to Update Page Settings');
   }
 };
 
-const getAllPages = async (request: Request, visualiserID?: number) => {
+const getAllPages = async (request: Request, visualiserID?: number): Promise<Response> => {
   try {
-    const [productsResponse, pagesResponse] = await Promise.all([
-      fetchProductList(request),
+    const [productsResponse, pagesResponse] = await resolveAll([
+      getProductList(request),
       getPageSettings()
-    ]);
+    ])
 
-    const products: Product[] = await productsResponse.json();
-    const pages: PageSettings[] = (await pagesResponse.json()).data;
+    if (productsResponse.error) {
+      throw new Error(productsResponse.error)
+    } else if (pagesResponse.error) {
+      throw new Error(pagesResponse.error)
+    }
+
+    const products: Product[] = productsResponse.data;
+    const pages: PageSettings[] = pagesResponse.data
 
     const productGidSet = new Set(products.map(p => p.id));
     const pageGids = new Set(pages.map(p => `gid://shopify/Product/${p.id}`));
@@ -165,7 +242,6 @@ const getAllPages = async (request: Request, visualiserID?: number) => {
         };
       });
 
-    // Unmatched products
     const unmatchedProducts = products
       .filter(p => !pageGids.has(p.id))
       .map(p => ({
@@ -176,7 +252,6 @@ const getAllPages = async (request: Request, visualiserID?: number) => {
         type: 'product' as const,
       }));
 
-    // Standalone pages
     const standalonePages = Object.values(StandalonePageType).map((type, index) => {
       const matched = pages.find(p => p.title.toLowerCase() === type.toLowerCase());
 
@@ -186,53 +261,29 @@ const getAllPages = async (request: Request, visualiserID?: number) => {
             title: matched.title,
             thumbnail: null,
             disabled: visualiserID ? matched.collectionVisualiserId !== visualiserID : true,
-            type: 'standalone' as const,
+            type: 'page' as const,
           }
         : {
             id: index + 1,
             title: capitalize(type),
             thumbnail: null,
             disabled: false,
-            type: 'standalone' as const,
+            type: 'page' as const,
           };
     });
 
-    const allPages = [...standalonePages, ...matchedPages, ...unmatchedProducts];
-
-    return prepareSuccessResponse(allPages, 'All Pages Fetched Successfully');
+    const data = [...standalonePages, ...matchedPages, ...unmatchedProducts];
+    return prepareSuccessResponse(data, 'All Pages Fetched Successfully');
   } catch (error) {
     return prepareFailedResponse(error, 'Failed to Fetch All Pages');
   }
 };
 
-const getCollectionVisualiserByPageId = async(pageID: number) => {
-  try {
-    const pageResponse = await getPageSettings(pageID);
-    const pageSettings = (await pageResponse.json()).data;
-    const res = await db.collectionVisualiser.findFirst({
-      where: { id: pageSettings.collectionVisualiser.id },
-      include: {
-        productVisualisers: {
-          include: {
-            productVisualiser: {
-              include: {
-                variants: true
-              }
-            }
-          }
-        }
-      }
-    })
-    return prepareSuccessResponse((res && res?.productVisualisers) ?? null, 'Collection Visualiser Fetched Successfully');
-  } catch (error) {
-    return prepareFailedResponse(error, 'Failed to Fetch Collection Visualiser');
-  }
-}
-
 export {
   getPageSettings,
+  getPageSettingsByID,
   getConnectedPages,
+  deleteConnectedPages,
   updateConnectedPages,
-  getAllPages,
-  getCollectionVisualiserByPageId
+  getAllPages
 }

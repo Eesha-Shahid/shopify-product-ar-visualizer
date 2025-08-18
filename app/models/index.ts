@@ -1,5 +1,19 @@
 import type { Product } from "@shopify/app-bridge-react";
-import type { ImperialUnit, MetricUnit, StatusType, ToneValue } from "app/constants/enums";
+import type { GeneralSettings, PageSettings } from "@prisma/client";
+import type { 
+  ImperialUnit, 
+  MetricUnit, 
+  PlanType, 
+  StatusType, 
+  ToneValue 
+} from "app/constants/enums";
+
+export interface IRootData {
+  apiKey: string;
+  hasActivePayment: boolean;
+  currentPlan: PlanType | null;
+  generalSettings: GeneralSettings;
+}
 
 export type Color = {
   hue: number; 
@@ -7,36 +21,42 @@ export type Color = {
   saturation: number;
 }
 
-export type Variant = {
+export type CustomFile = {
+  id: string;
+  url: File | string | null;
+}
+
+export interface IVariant {
  id: number;
  name: string;
- glbFile: File | null | string;
- usdzFile: File | null | string;
- iconUrl: File | null | string;
+ glbFile: CustomFile | null;
+ usdzFile?: CustomFile| null;
+ iconFile: CustomFile | null;
  iconColour: string;
 }
 
 export type Tone = `${ToneValue}`;
 
-export type IProductVisualiser = {
+export interface IProductVisualiser {
   id: number;
   name: string;
-  variants: Variant[];
+  variants: IVariant[];
   metricUnit: MetricUnit;
   imperialUnit: ImperialUnit;
   connectedProducts: { id: string }[];
   status: StatusType;
-  thumbnail: File | string | null; 
+  thumbnailFile: CustomFile | null;
 }
 
-export type ICollectionVisualiser = {
+export interface ICollectionVisualiser {
   id: number;
   name: string;
   status: StatusType;
   productVisualisers: IProductVisualiser[];
+  pages?: PageSettings[];
 }
 
-export type GeneralSettings = {
+export interface IGeneralSettings {
   id: number;
   metricUnit: MetricUnit;
   imperialUnit: ImperialUnit;

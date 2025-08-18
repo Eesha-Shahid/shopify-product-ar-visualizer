@@ -21,7 +21,7 @@
       <p><strong>Rotate:</strong> While one finger is tapped on the object, use two fingers to rotate it on the screen.</p>
       <img 
         class="modal-image"
-        src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_drag_icon_d711627b-0def-469b-85b6-01bea128833c.png?v=1699207071" 
+        src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_rotate_icon_7e74b253-482a-46ea-9404-77bc36f9b5ed.png?v=1699207072" 
         alt="tap-hold-finger"
         height="60%"
         width="auto"
@@ -90,15 +90,22 @@
       </svg>
 
       <div id="controls" class="dim glass">
-        <button id="info-button" class="icon-button" title="Info">
-          Help
-        </button>
-        <label for="{{ show_dimensions_id  }}">Show Dimensions:</label>
-        <input id="{{ show_dimensions_id  }}" type="checkbox" checked="true"> 
-
-        <div id="{{ unit_selector_id  }}" class="unit-dropdown">
-          <select id="{{ unit_select_id  }}">
-          </select>
+        <div>
+          <svg id="info-button" class="icon-button" xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="24" height="24" viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="24" fill="white"/>
+            <path d="M 24 4 C 12.972066 4 4 12.972074 4 24 C 4 35.027926 12.972066 44 24 44 C 35.027934 44 44 35.027926 44 24 C 44 12.972074 35.027934 4 24 4 z M 24 7 C 33.406615 7 41 14.593391 41 24 C 41 33.406609 33.406615 41 24 41 C 14.593385 41 7 33.406609 7 24 C 7 14.593391 14.593385 7 24 7 z M 24 14 A 2 2 0 0 0 24 18 A 2 2 0 0 0 24 14 z M 23.976562 20.978516 A 1.50015 1.50015 0 0 0 22.5 22.5 L 22.5 33.5 A 1.50015 1.50015 0 1 0 25.5 33.5 L 25.5 22.5 A 1.50015 1.50015 0 0 0 23.976562 20.978516 z"></path>
+          </svg>
+        </div>
+        <div>
+          <label for="{{ show_dimensions_id  }}">Show Dimensions:</label>
+          <input id="{{ show_dimensions_id  }}" type="checkbox" checked="true"> 
+        </div>
+        <div>
+          <label for="{{ show_dimensions_id  }}">Choose Units:</label>
+          <div id="{{ unit_selector_id  }}" class="unit-dropdown">
+            <select id="{{ unit_select_id  }}">
+            </select>
+          </div>
         </div>
       </div>
     </model-viewer>

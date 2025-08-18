@@ -16,7 +16,6 @@
   document.addEventListener("DOMContentLoaded", async function () {
     const selector = document.getElementById("pro-dropdown-toggle");
     const selectedOption = document.getElementById("pro-selected-option");
-    // const svgIcon = document.getElementById("dropdown-icon");
 
     try {
       const response = await fetch(`/apps/proxy?type=defaults`);
@@ -35,7 +34,6 @@
 
       selector.style.backgroundColor = buttonBgColor;
       selectedOption.style.color = buttonTextColour;
-      // svgIcon.querySelector("path").setAttribute("fill",buttonTextColour);
     } catch (err) {
       console.error("Failed to fetch default button styles", err);
     }
@@ -49,7 +47,8 @@
 
     const visualiserSection = document.getElementById("visualiser");
     const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
-    const variants = (await visualiserResponse.json()).data;
+    const variantsResponse = await visualiserResponse.json();
+    const variants = variantsResponse.data;
 
     if (!variants || variants.length < 1) {
       visualiserSection.style.display = "none";
@@ -104,7 +103,7 @@
       li.appendChild(nameSpan);
 
       li.addEventListener("click", () => {
-        viewer.setAttribute('src', variant.glbFile);
+        viewer.setAttribute('src', variant.glbFile.url);
         selectedOption.textContent = variant.name;
         options.classList.add("hidden");
       });
@@ -114,7 +113,7 @@
 
     if (variants.length > 0) {
       selectedOption.textContent = variants[0].name;
-      viewer.setAttribute('src', variants[0].glbFile);
+      viewer.setAttribute('src', variants[0].glbFile.url);
     }
   });
 </script>

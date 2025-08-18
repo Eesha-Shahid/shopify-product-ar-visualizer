@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 type Option = {
   label: string;
   value: number;
-  colour?: string;
+  colour: string | null;
 };
 
 type VariantSelectorProps = {
@@ -28,7 +28,7 @@ export const VariantSelector = ({
     setOpen(false);
   };
 
-  const renderColorCircle = (colour?: string) => {
+  const renderColorCircle = (colour: string | null) => {
     const baseStyle: React.CSSProperties = {
       width: '12px',
       height: '12px',
@@ -83,7 +83,7 @@ export const VariantSelector = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {renderColorCircle(selectedOption?.colour)}
+          {renderColorCircle(selectedOption && selectedOption?.colour ? selectedOption.colour : null)}
           <span>{selectedOption?.label || 'Select an option'}</span>
         </div>
         <span style={{ marginLeft: 'auto' }}>▼</span>

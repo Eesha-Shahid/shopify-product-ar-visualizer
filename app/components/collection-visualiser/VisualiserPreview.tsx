@@ -1,10 +1,21 @@
-import { VisualiserCarousel } from "."
 import { useEffect, useState } from "react";
-import { BlockStack, Card, Divider, Text } from "@shopify/polaris";
-import { ARButton, VariantSelector, Footer } from "../index";
+
+import { 
+  BlockStack, 
+  Card, 
+  Divider, 
+  Text 
+} from "@shopify/polaris";
+
+import { 
+  ARButton, 
+  Footer, 
+  VariantSelector, 
+  VisualiserCarousel 
+} from "app/components";
 
 // Types
-import type { IProductVisualiser, Variant } from "app/models"
+import type { IProductVisualiser, IVariant } from "app/models"
 
 type VisualiserPreviewProps = {
   visualisers: IProductVisualiser[];
@@ -12,8 +23,8 @@ type VisualiserPreviewProps = {
 
 type SelectorState = {
   index: number,
-  variants: Variant[],
-  currentVariant: Variant | null
+  variants: IVariant[],
+  currentVariant: IVariant | null
 }
 
 const VisualiserPreview = ({ visualisers } : VisualiserPreviewProps) => {
@@ -35,10 +46,10 @@ const VisualiserPreview = ({ visualisers } : VisualiserPreviewProps) => {
       const validIndex = Math.min(selectorState.index, visualisers.length - 1);
       setSelectorState(prev => ({ ...prev, 
         index: validIndex,
-        currentVariant: selectorState.variants[validIndex] ?? null
+        currentVariant: prev.currentVariant ?? prev.variants[validIndex] ?? null
        }))
     }
-  }, [selectorState.index, selectorState.variants, visualisers.length]);
+  }, [visualisers]);
 
   const EmptyState = () => (
     <div 
@@ -72,11 +83,16 @@ const VisualiserPreview = ({ visualisers } : VisualiserPreviewProps) => {
               <VariantSelector
                 options={selectorState.variants.map((v, index) => ({
                   label: v.name.trim() !== "" ? v.name : `Unknown [${index}]`,
-                  value: index
+                  value: index,
+                  colour: v.iconFile?.url ? null : v.iconColour
                 }))}
                 selected={selectorState.index}
                 disabled={selectorState?.variants.length === 0}
-                onChange={(value: number) => setSelectorState(prev => ({ ...prev, index: Number(value) }))}
+                onChange={(value: number) => setSelectorState(prev => ({ 
+                  ...prev, 
+                  index: Number(value),
+                  currentVariant: selectorState.variants[Number(value)]
+                }))}
               />
             }
             {visualisers &&

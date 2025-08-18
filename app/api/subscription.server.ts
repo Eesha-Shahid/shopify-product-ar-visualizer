@@ -1,39 +1,33 @@
+import { prepareSuccessResponse, prepareFailedResponse, resolveAll } from "app/utils";
 import type { PlanType } from "app/constants/enums";
-import { prepareSuccessResponse, prepareFailedResponse } from "app/utils";
+import { HttpError } from "app/utils/error";
 
-async function createSubscription(
+const createSubscription = async(
   plan: PlanType,
   billing: any,
   shop: string,
-): Promise<Response> {
+): Promise<Response> => {
   try {
     if (!plan) {
-      return Response.json({ error: "Missing plan" }, { status: 400 });
+      throw new HttpError("Missing plan", 400)
     }
-
-    const response = await billing.request({
-      plan: plan,
-      isTest: true,
-      returnUrl: `https://admin.shopify.com/store/${shop}/apps/product-ar-visualizer/app/plans`,
-    })
-    const data = await response.json();
-    return prepareSuccessResponse(data, 'Subscription created successfully');
+    const [ subscription ] = await resolveAll([ 
+      billing.request({
+        plan: plan,
+        isTest: true,
+        returnUrl: `https://admin.shopify.com/store/${shop}/apps/product-ar-visualizer/app/plans`,
+      })
+     ])
+    return prepareSuccessResponse(subscription, 'Subscription created successfully');
   } catch (error) {
-    if (error instanceof Response && error.status === 401) {
-      const reauthUrl = error.headers.get('X-Shopify-API-Request-Failure-Reauthorize-Url');
-      return Response.json(
-        {
-          error: 'Unauthorized',
-          reauthorizeUrl: reauthUrl,
-        },
-        { status: 401 }
-      );
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
     }
     return prepareFailedResponse(error, 'Failed to Create Subscription');
   }
 }
 
-async function cancelSubscription(billing: any): Promise<void> {
+const cancelSubscription = async(billing: any): Promise<Response | void> => {
   try {
     const billingCheck = await billing.check();
     const subscription = billingCheck.appSubscriptions[0];
@@ -43,10 +37,7 @@ async function cancelSubscription(billing: any): Promise<void> {
       prorate: true,
     });
   } catch (error) {
-    console.error("Error canceling subscription:", error);
-    throw new Error(
-      error instanceof Error ? error.message : String(error)
-    );
+    return prepareFailedResponse(error, "Failed to Cancel Subscription");
   }
 }
 

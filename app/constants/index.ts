@@ -1,5 +1,13 @@
 import type { IndexFiltersProps } from "@shopify/polaris";
-import { AcceptedFileType, FileUploadType, PlanType, ToneValue } from "./enums";
+import { AcceptedFileType, AppTabs, FileUploadType, PlanType, StatusType, ToneValue } from "./enums";
+
+export const TabRoutes: Record<AppTabs, string> = {
+  [AppTabs.PRODUCT_VISUALISERS]: "/app/product-visualisers",
+  [AppTabs.COLLECTION_VISUALISERS]: "/app/collection-visualisers",
+  [AppTabs.CREATE_3D_MODELS]: "/app/create-3d-models",
+  [AppTabs.PLANS]: "/app/plans",
+  [AppTabs.SETTINGS]: "/app/settings",
+};
 
 export const imperialLabels = {
   INCHES: 'Inches',
@@ -16,9 +24,9 @@ export const iconlabels = ['Upload Image', 'Select Colour'];
 
 export const tableLabels: Record<string, { label: string, tone: string }> = {
   ALL: { label: 'all', tone: ToneValue.Info },
-  ACTIVE: { label: 'active', tone: ToneValue.Success },
-  DRAFT: { label: 'draft', tone: ToneValue.Warning },
-  ARCHIVED: { label: 'archived', tone: ToneValue.Critical },
+  ACTIVE: { label: StatusType.Active, tone: ToneValue.Success },
+  DRAFT: { label: StatusType.Draft, tone: ToneValue.Warning },
+  ARCHIVED: { label: StatusType.Archived, tone: ToneValue.Critical },
 };
 
 export const SORT_OPTIONS = {
@@ -126,4 +134,14 @@ export const planDetails: Record<PlanType, {
     },
     frequency: "month",
   },
+};
+
+export const extensionToMime: Record<string, AcceptedFileType> = {
+  jpg: AcceptedFileType.JPEG,
+  jpeg: AcceptedFileType.JPEG,
+  png: AcceptedFileType.PNG,
+  glb: AcceptedFileType.GLB,
+  gltf: AcceptedFileType.GLTF,
+  usdz: AcceptedFileType.USDZ,
+  bin: AcceptedFileType.OCTET_STREAM
 };

@@ -1,12 +1,15 @@
-import type { LoaderFunction } from "@remix-run/node";
 import { BlockStack, Box, Page, Text } from "@shopify/polaris";
 import { Accordion, NewModelForm } from "app/components";
 import { sendNewModelRequest } from "app/api/sendgrid/sendgrid.server";
-import type { NewModelFormType } from "app/models";
 import { authenticate } from "app/shopify.server";
-import { fetchProductList } from "app/api";
+import { getProductList } from "app/api";
 
-export const action = async({ request }: { request: Request }) => {
+// Types
+import type { ActionFunctionArgs, LoaderFunction, LoaderFunctionArgs } from "@remix-run/node";
+import type { NewModelFormType } from "app/models";
+import { prepareFailedResponse, prepareSuccessResponse, resolveAll } from "app/utils";
+
+export const action = async({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const formData = Object.fromEntries(await request.formData());
   return await sendNewModelRequest({
@@ -16,10 +19,13 @@ export const action = async({ request }: { request: Request }) => {
   })
 }
 
-export const loader: LoaderFunction = async ({ request }) => {
-  const productsResponse = await fetchProductList(request)
-  const productsData = await productsResponse.json();
-  return Response.json({ products: productsData });
+export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) => {
+  try {
+    const [products] = await resolveAll([ getProductList(request) ])
+    return prepareSuccessResponse({ products: products.data }, "Create 3D Model Data Fetched Successfully")
+  } catch (error) {
+    return prepareFailedResponse(error, "Failed to Fetch Create 3D Model Data")
+  }
 };
 
 export default function Create3DModel() {
