@@ -1,0 +1,97 @@
+import { Carousel } from 'react-responsive-carousel';
+import { useState, useEffect } from "react";
+import "react-responsive-carousel/lib/styles/carousel.min.css";
+import './styles.css'
+
+// Types
+import type { IProductVisualiser, IVariant } from "app/models";
+import { ImperialUnit, MetricUnit } from "app/constants/enums";
+import { ModelViewer } from 'app/components';
+import { getFileUrl } from 'app/utils';
+
+type VisualiserCarouselProps = {
+  visualisers: {
+    value: IProductVisualiser[];
+    onChange: (id: number) => void;
+  }
+  variant: IVariant | null;
+}
+
+const VisualiserSlide = ({ variant, currentUnit }: { 
+  variant: IVariant | null,
+  currentUnit: {
+    metric: MetricUnit;
+    imperial: ImperialUnit;
+  }
+}) => {
+  if (!variant) return null;
+  return (
+    <ModelViewer 
+      title={variant.name} 
+      source={getFileUrl(variant?.glbFile) as string}
+      currentUnit={currentUnit}
+    />
+  );
+};
+
+const VisualiserCarousel = ({ visualisers, variant }: VisualiserCarouselProps) => {
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  useEffect(() => {
+    if (!visualisers || visualisers.value.length === 0) return;
+    setCurrentIndex(0);
+    visualisers.onChange(visualisers.value[0].id);
+  }, [visualisers.value.length]);
+
+  const handleChange = (index: number) => {
+    setCurrentIndex(index);
+    if (visualisers.onChange) {
+      visualisers.onChange(visualisers.value[index].id);
+    }
+  };
+
+  const renderThumbs = (children: React.ReactNode[]) => {
+    return visualisers.value.map((visualiser, index) => {
+      return (
+        <img
+          key={index}
+          src={getFileUrl(visualiser.thumbnailFile) ?? ""}
+          alt={`Thumbnail ${index + 1}`}
+          style={{ 
+            width: '100%', 
+            height: '100%', 
+            objectFit: 'cover',
+            borderRadius: '0.5rem'
+          }}
+        />
+      );
+    });
+  };
+
+  return (
+    <Carousel
+      selectedItem={currentIndex}               
+      onChange={handleChange}
+      showStatus={false}
+      showIndicators={false}
+      showArrows={false}
+      showThumbs={true}
+      renderThumbs={renderThumbs}
+    >
+      {visualisers.value.map((visualiser, index) => (
+        <VisualiserSlide 
+          key={index} 
+          variant={variant} 
+          currentUnit={{
+            metric: visualiser.metricUnit,
+            imperial: visualiser.imperialUnit
+          }}
+        />
+      ))}
+    </Carousel>
+
+  )
+}
+
+export default VisualiserCarousel;

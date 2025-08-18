@@ -1,0 +1,374 @@
+<!-- Trigger Button -->
+<button 
+  class="trigger-button"
+  id="outer-trigger"
+  style="
+    background-color: {{ block.settings.background_color }};
+    color: {{ block.settings.text_color }};
+    border-radius: {{ block.settings.corner_radius }}px;
+    font-family: {{ block.settings.font_family }}, sans-serif;
+    font-size: calc(1rem * {{ block.settings.font_size }} / 100);
+  "
+>
+  <img src="{{ 'AR_Icon.png' | asset_img_url: '15x' }}" alt="AR Icon" height="15" width="15" loading="lazy"/>
+  See In Your Space 
+</button>
+
+<!-- Modal -->
+<div id="modal-wrapper">
+  <div class="modal">
+    <span id="close-btn">&times;</span>
+
+    <!-- Dropdown -->
+    <div class="custom-dropdown" style="margin-top: 25px;">
+      <div id="pro-dropdown-toggle-2" class="dropdown-toggle" >
+        <span id="pro-selected-option-2">Select Variant</span>
+        <svg id="trigger-dropdown-icon" class="dropdown-icon" width="24" height="24" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <path d="M78.466,35.559L50.15,63.633L22.078,35.317c-0.777-0.785-2.044-0.789-2.828-0.012s-0.789,2.044-0.012,2.827L48.432,67.58
+            c0.365,0.368,0.835,0.563,1.312,0.589c0.139,0.008,0.278-0.001,0.415-0.021c0.054,0.008,0.106,0.021,0.16,0.022
+            c0.544,0.029,1.099-0.162,1.515-0.576l29.447-29.196c0.785-0.777,0.79-2.043,0.012-2.828S79.249,34.781,78.466,35.559z"/>
+        </svg>
+      </div>
+      <ul id="pro-dropdown-options-2" class="dropdown-options hidden"></ul>
+    </div>
+
+    <div style="
+      width: 100%; 
+      height: 300px;
+      max-width: 100%;
+    ">
+      <model-viewer 
+        id="pro-glb-viewer-2"
+        style="
+          width: 100%; 
+          height: 100%;
+        "
+        camera-controls
+        auto-rotate
+        ar
+        environment-image="neutral">
+      </model-viewer>
+    </div>
+
+    <div style="display: flex; justify-content: center; margin-top: 16px;">
+      <button 
+        class="trigger-button"
+        id="inner-trigger"
+        style="
+          border-radius: {{ block.settings.corner_radius }}px;
+          font-family: {{ block.settings.font_family }}, sans-serif;
+          font-size: calc(1rem * {{ block.settings.font_size }} / 100);
+        "
+      >
+        <img src="{{ 'AR_Icon.png' | asset_img_url: '15x' }}" alt="AR Icon" height="15" width="15" loading="lazy"/>
+        See In Your Space 
+      </button>
+    </div>
+
+    <div id="branding-footer" class="footer">
+      Powered by 
+      <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="80" height="30">
+    </div>
+  </div>
+</div>
+
+<div id="qr-modal-wrapper" class="hidden">
+  <div class="modal">
+    <span id="qr-close-btn">&times;</span>
+
+    <div style="text-align: center; padding: 24px;">
+      <h2>View in AR Mode</h2>
+      <p>Scan this QR code with your mobile device to view this product in your space</p>
+      <img id="qr-code-img" src="" alt="QR Code" width="200" height="200" />
+    </div>
+  </div>
+</div>
+
+{% if request.params.ar == 'true' and request.params.model %}
+  <script type="module" src="https://unpkg.com/@google/model-viewer"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const isMobile = /android|iphone|ipad|ipod|windows phone/i.test(navigator.userAgent.toLowerCase());
+      const urlParams = new URLSearchParams(window.location.search);
+      const encodedModel = urlParams.get("model");
+      if (!encodedModel) return;
+
+      const decodedModel = atob(decodeURIComponent(encodedModel));
+
+      const modelViewer = document.createElement("model-viewer");
+      modelViewer.setAttribute("src", decodedModel);
+      modelViewer.setAttribute("ar", "");
+      modelViewer.setAttribute("ar-modes", "scene-viewer webxr quick-look");
+      modelViewer.setAttribute("auto-rotate", "");
+      modelViewer.setAttribute("camera-controls", "");
+      modelViewer.setAttribute("style", "width: 0; height: 0; visibility: hidden;");
+      document.body.appendChild(modelViewer);
+
+      if (isMobile) {
+        setTimeout(() => {
+          if (modelViewer.canActivateAR) {
+            modelViewer.activateAR();
+          } else {
+            console.warn("AR not supported");
+          }
+        }, 1000);
+      }
+    });
+  </script>
+{% endif %}
+
+<script>
+  document.addEventListener("DOMContentLoaded", async function () {
+    const outerCloseBtn = document.getElementById("close-btn");
+    
+    const innerBtn = document.getElementById("inner-trigger");
+    const innerCloseBtn = document.getElementById("qr-close-btn");
+
+    const selector = document.getElementById("pro-dropdown-toggle-2");
+    const selectedOption = document.getElementById("pro-selected-option-2");
+
+    const brandingContainer = document.getElementById("branding-footer");
+
+    const svgIcon = document.getElementById("trigger-dropdown-icon");
+
+    try {
+      const response = await fetch(`/apps/proxy?type=defaults`);
+      const responseData = await response.json();
+      const generalSettings = responseData.data;
+
+      let buttonBgColor, buttonTextColour, displayBranding = true
+      if (generalSettings) {
+        buttonBgColor = generalSettings.buttonBgColor
+        buttonTextColour = generalSettings.buttonTextColour
+        displayBranding = generalSettings.displayBranding
+      }
+      else {
+        buttonBgColor = '#B2E0E1'
+        buttonTextColour = '#3E3E3E'
+      }
+
+      innerBtn.style.backgroundColor = buttonBgColor;
+      outerCloseBtn.style.backgroundColor = buttonBgColor;
+      innerCloseBtn.style.backgroundColor = buttonBgColor;
+      selector.style.backgroundColor = buttonBgColor;
+
+      outerCloseBtn.style.color = buttonTextColour;
+      innerBtn.style.color = buttonTextColour;
+      innerCloseBtn.style.color = buttonTextColour;
+      selectedOption.style.color = buttonTextColour;
+      svgIcon.querySelector("path").setAttribute("fill",buttonTextColour);
+
+      if (displayBranding === true) {
+        brandingContainer.innerHTML = `
+          Powered by 
+          <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="80" height="20">
+        `;
+        brandingContainer.style.display = "block";
+      }
+    } catch (err) {
+      console.error("Failed to fetch default button styles", err);
+    }
+  });
+</script>
+
+<script>
+  const getQRCodeURL = (source) => {
+    const domain = "https://shopxr-test-store.myshopify.com";
+    const baseURL = `${domain}${window.location.pathname}`;
+    const encodedModelPath = encodeURIComponent(btoa(source));
+    const timestamp = Date.now();
+    return `${baseURL}?ar=true&model=${encodedModelPath}&t=${timestamp}`;
+  };
+
+  async function renderVariants() {
+    const blockID = {{ block.id | json }};
+    const productID = {{ product.id | json }};
+    const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
+    const variantsResponse = await visualiserResponse.json();
+    const variants = variantsResponse.data;
+
+    const toggle = document.getElementById("pro-dropdown-toggle-2");
+    const options = document.getElementById("pro-dropdown-options-2");
+    const selectedOption = document.getElementById("pro-selected-option-2");
+    const viewer = document.getElementById('pro-glb-viewer-2');
+
+    if (!variants || variants.length === 0) {
+      return null;
+    }
+
+    toggle.addEventListener("click", () => {
+      options.classList.toggle("hidden");
+    });
+
+    variants.forEach(variant => {
+      const li = document.createElement("li");
+      li.style.display = "flex";
+      li.style.alignItems = "center";
+      li.style.gap = "8px";
+      li.style.padding = "6px 12px";
+      li.style.cursor = "pointer";
+
+      const colorCircle = document.createElement("span");
+      colorCircle.style.display = "inline-block";
+      colorCircle.style.width = "16px";
+      colorCircle.style.height = "16px";
+      colorCircle.style.borderRadius = "50%";
+      colorCircle.style.border = "1px solid #999";
+
+      if (variant.iconColour) {
+        colorCircle.style.backgroundColor = variant.iconColour;
+      } else {
+        colorCircle.style.backgroundColor = "#f0f0f0";
+        colorCircle.style.position = "relative";
+
+        const slash = document.createElement("span");
+        slash.style.position = "absolute";
+        slash.style.top = "50%";
+        slash.style.left = "50%";
+        slash.style.width = "12px";
+        slash.style.height = "2px";
+        slash.style.backgroundColor = "red";
+        slash.style.transform = "translate(-50%, -50%) rotate(-45deg)";
+        colorCircle.appendChild(slash);
+      }
+
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = variant.name;
+
+      li.appendChild(colorCircle);
+      li.appendChild(nameSpan);
+
+      li.addEventListener("click", () => {
+        viewer.setAttribute('src', variant.glbFile.url);
+        selectedOption.textContent = variant.name;
+        options.classList.add("hidden");
+      });
+
+      options.appendChild(li);
+    });
+
+    if (variants.length > 0) {
+      selectedOption.textContent = variants[0].name;
+      viewer.setAttribute('src', variants[0].glbFile.url);
+    }
+
+    return variants;
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const outerBtn = document.getElementById("outer-trigger");
+    const popupModal = document.getElementById("modal-wrapper");
+    const outerCloseBtn = document.getElementById("close-btn");
+
+    const innerBtn = document.getElementById("inner-trigger");
+    const qrModal = document.getElementById("qr-modal-wrapper");
+    const innerCloseBtn = document.getElementById("qr-close-btn");
+
+    outerBtn.addEventListener("click", async function() {
+      const variants = await renderVariants();
+
+      if (!variants) {
+        alert("This product has no product visualisers.");
+        return;
+      }
+
+      popupModal.style.display = "flex";
+    });
+
+    outerCloseBtn.addEventListener("click", function() {
+      popupModal.style.display = "none";
+    });
+
+    innerBtn.addEventListener("click", function () {
+      popupModal.style.display = "none";
+
+      const viewer = document.getElementById("pro-glb-viewer-2");
+      const modelURL = viewer.getAttribute("src");
+
+      if (!modelURL) {
+        alert("No model selected");
+        return;
+      }
+
+      const qrURL = getQRCodeURL(modelURL);
+      const qrImg = document.getElementById("qr-code-img");
+      qrImg.src = `https://quickchart.io/qr?text=${encodeURIComponent(qrURL)}`;
+
+      const qrModal = document.getElementById("qr-modal-wrapper");
+      qrModal.classList.remove("hidden");
+      qrModal.style.display = "flex";
+    });
+
+    innerCloseBtn.addEventListener("click", function () {
+      const qrModal = document.getElementById("qr-modal-wrapper");
+      qrModal.style.display = "none";
+    });
+
+    window.addEventListener("click", function(event) {
+      if (event.target === popupModal) {
+        popupModal.style.display = "none";
+      }
+    });
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Trigger Button",
+  "target": "section",
+  "stylesheet": "trigger_button.css",
+  "settings": [
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background Colour",
+      "default": "#B2E0E1"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text Colour",
+      "default": "#3E3E3E"
+    },
+    {
+      "type": "range",
+      "id": "corner_radius",
+      "label": "Corner Radius",
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "select",
+      "id": "font_family",
+      "label": "Font",
+      "options": [
+        { "value": "Assistant", "label": "Assistant" },
+        { "value": "Arial", "label": "Arial" },
+        { "value": "Helvetica", "label": "Helvetica" },
+        { "value": "Georgia", "label": "Georgia" },
+        { "value": "Times New Roman", "label": "Times New Roman" },
+        { "value": "Roboto", "label": "Roboto" },
+        { "value": "Open Sans", "label": "Open Sans" }
+      ],
+      "default": "Assistant"
+    },
+    {
+      "type": "range",
+      "id": "font_size",
+      "label": "Font Size Scale",
+      "min": 100,
+      "max": 300,
+      "step": 10,
+      "default": 100,
+      "unit": "%"
+    }
+  ],
+  "enabled_on": {
+    "templates": ["product"]
+  }
+}
+{% endschema %}

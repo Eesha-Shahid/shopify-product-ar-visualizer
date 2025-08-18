@@ -1,0 +1,118 @@
+#visualiser {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-block: 48px;
+  height: 100%;
+  width: 100%;
+}
+
+.custom-dropdown {
+  font-size: 14px;
+  position: relative;
+  display: inline-block;
+  min-width: 200px;
+}
+
+.dropdown-toggle {
+  padding: 6px 15px;
+  border-radius: 2rem;
+  cursor: pointer;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dropdown-icon {
+  width: 16px;
+  height: 16px;
+  margin-left: 8px;
+}
+
+.dropdown-options {
+  position: absolute;
+  top: 120%; 
+  left: 50%; 
+  transform: translateX(-50%);
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  list-style: none;
+  padding: 8px 0;
+  margin: 0;
+  z-index: 999;
+  min-width: 95%;
+}
+
+.dropdown-options li {
+  margin: 3px;
+  padding: 6px 15px;
+  cursor: pointer;
+}
+
+.dropdown-options li:hover {
+  background: #f3f4f6;
+  border-radius: 2rem;
+}
+
+.hidden {
+  display: none;
+}
+
+/* Branding */
+.footer {
+  text-align: center;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.logo {
+  vertical-align: middle; 
+  margin-left: 4px;
+}
+
+#visualiser-carousel-wrapper {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  margin-inline: 10px;
+}
+
+#visualiser-carousel-wrapper::-webkit-scrollbar {
+  display: none;
+}
+
+#visualiser-carousel {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  scroll-behavior: smooth;
+  padding: 8px 0;
+  width: max-content;
+}
+
+#visualiser-carousel img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  cursor: pointer;
+  border: 2px solid rgb(235, 233, 233);
+  border-radius: 1rem;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+#visualiser-carousel img:hover {
+  transform: scale(1.05);
+}
+
+.selected-thumb {
+  transform: scale(1.1);
+}
+
+#visualiser-carousel img:hover, .selected-thumb {
+  border: 2px solid rgb(172, 169, 169) !important;
+}

@@ -1,0 +1,216 @@
+{% render 'visualiser-base',
+  dropdown_toggle_id: 'col-dropdown-toggle',
+  selected_option_id: 'col-selected-option',
+  dropdown_options_id: 'col-dropdown-options',
+  viewer_id: 'col-glb-viewer',
+  branding_id: 'col-footer',
+  unit_selector_id: 'col_unit-selector',
+  unit_select_id: 'col_unit-select',
+  show_dimensions_id: 'col-dimensions',
+  show_carousel: true
+%}
+
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", async function () {
+    const selector = document.getElementById("col-dropdown-toggle");
+    const selectedOption = document.getElementById("col-selected-option");
+
+    try {
+      const response = await fetch(`/apps/proxy?type=defaults`);
+      const responseData = await response.json();
+      const generalSettings = responseData.data;
+
+      let buttonBgColor, buttonTextColour, displayBranding = true
+      if (generalSettings) {
+        buttonBgColor = generalSettings.buttonBgColor
+        buttonTextColour = generalSettings.buttonTextColour
+      }
+      else {
+        buttonBgColor = '#B2E0E1'
+        buttonTextColour = '#3E3E3E'
+      }
+
+      selector.style.backgroundColor = buttonBgColor;
+      selectedOption.style.color = buttonTextColour;
+
+    } catch (err) {
+      console.error("Failed to fetch default button styles", err);
+    }
+  });
+</script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", async () => {
+    const blockID = {{ block.id | json }};
+    const productID = {{ product.id | json }};
+    const template_name = {{ template.name | json }};
+    const pageID = template_name === 'index' 
+      ? 1 
+      : template_name === 'product' 
+        ? productID 
+        : null;
+
+    const visualiserSection = document.getElementById("visualiser");
+    const col_vis = await fetch(`/apps/proxy?blockID=${blockID}&pageID=${pageID}`);
+    const col_vis_data = await col_vis.json();
+    const visualisers = col_vis_data.data;
+    
+    if (!visualisers || visualisers.length === 0) {
+      if (visualiserSection) {
+        visualiserSection.style.display = "none";
+        return;
+      }
+    }
+
+    const toggle = document.getElementById("col-dropdown-toggle");
+    const options = document.getElementById("col-dropdown-options");
+    const selectedOption = document.getElementById("col-selected-option");
+    const viewer = document.getElementById('col-glb-viewer');
+    const carousel = document.getElementById('visualiser-carousel');
+
+    let currentVariants = [];
+
+    toggle.addEventListener("click", () => {
+      options.classList.toggle("hidden");
+    });
+
+    function renderVariants(variants) {
+      options.innerHTML = "";
+      variants.forEach(variant => {
+        const li = document.createElement("li");
+        li.style.display = "flex";
+        li.style.alignItems = "center";
+        li.style.gap = "8px";
+        li.style.padding = "6px 12px";
+        li.style.cursor = "pointer";
+
+        const colorCircle = document.createElement("span");
+        colorCircle.style.display = "inline-block";
+        colorCircle.style.width = "16px";
+        colorCircle.style.height = "16px";
+        colorCircle.style.borderRadius = "50%";
+        colorCircle.style.border = "1px solid #999";
+
+        if (variant.iconColour) {
+          colorCircle.style.backgroundColor = variant.iconColour;
+        } else {
+          colorCircle.style.backgroundColor = "#f0f0f0";
+          colorCircle.style.position = "relative";
+
+          const slash = document.createElement("span");
+          slash.style.position = "absolute";
+          slash.style.top = "50%";
+          slash.style.left = "50%";
+          slash.style.width = "12px";
+          slash.style.height = "2px";
+          slash.style.backgroundColor = "red";
+          slash.style.transform = "translate(-50%, -50%) rotate(-45deg)";
+          colorCircle.appendChild(slash);
+        }
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = variant.name;
+
+        li.appendChild(colorCircle);
+        li.appendChild(nameSpan);
+
+        li.addEventListener("click", () => {
+          viewer.setAttribute('src', variant.glbFile.url);
+          selectedOption.textContent = variant.name;
+          options.classList.add("hidden");
+        });
+
+        options.appendChild(li);
+      });
+    }
+
+    if (visualisers) {
+      visualisers.forEach((visualiser, index) => {
+        const thumb = document.createElement("img");
+        thumb.src = visualiser.productVisualiser.thumbnailFile.url;
+  
+        thumb.addEventListener("click", () => {
+          currentVariants = visualiser.productVisualiser.variants;
+          if(currentVariants.length > 0){
+            viewer.setAttribute('src', currentVariants[0].glbFile.url);
+            selectedOption.textContent = currentVariants[0].name;
+          }
+          renderVariants(currentVariants);
+  
+          document.querySelectorAll('#visualiser-carousel img').forEach(img => {
+            img.classList.remove('selected-thumb');
+          });
+  
+          thumb.classList.add('selected-thumb');
+        });
+  
+        if(index === 0){
+          thumb.classList.add('selected-thumb');
+        }
+  
+        carousel.appendChild(thumb);
+      });
+  
+      if (visualisers.length > 0) {
+        currentVariants = visualisers[0].productVisualiser.variants;
+        if(currentVariants.length > 0){
+          viewer.setAttribute('src', currentVariants[0].glbFile.url);
+          selectedOption.textContent = currentVariants[0].name;
+        }
+        renderVariants(currentVariants);
+      }
+    }
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Collection Visualiser",
+  "target": "section",
+  "stylesheet": "product_visualiser.css",
+  "settings": [
+    {
+      "type": "range",
+      "id": "width",
+      "label": "Width",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 100,
+      "unit": "%"
+    },
+    {
+      "type": "range",
+      "id": "height",
+      "label": "Height",
+      "min": 100,
+      "max": 300,
+      "step": 2,
+      "default": 300,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Top padding",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Bottom padding",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 52,
+      "unit": "px"
+    }
+  ]
+}
+{% endschema %}

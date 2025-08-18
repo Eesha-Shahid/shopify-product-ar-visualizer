@@ -3,34 +3,35 @@
 client_id = "98dfcea70a3e6d33fccbfaa47354fdc7"
 name = "product-ar-visualizer"
 handle = "product-ar-visualizer"
-application_url = "https://competition-double-tc-likewise.trycloudflare.com"
+application_url = "https://ranking-recreational-newman-stones.trycloudflare.com"
 embedded = true
 
 [build]
-include_config_on_deploy = true
 automatically_update_urls_on_dev = true
+include_config_on_deploy = true
 
 [webhooks]
 api_version = "2025-04"
 
   [[webhooks.subscriptions]]
-  topics = [ "app/uninstalled" ]
-  uri = "/webhooks/app/uninstalled"
-
-  [[webhooks.subscriptions]]
   topics = [ "app/scopes_update" ]
   uri = "/webhooks/app/scopes_update"
 
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products"
+scopes = "read_files,read_products,write_app_proxy,write_files,write_products,write_themes"
 
 [auth]
-redirect_urls = [
-  "https://competition-double-tc-likewise.trycloudflare.com/auth/callback",
-  "https://competition-double-tc-likewise.trycloudflare.com/auth/shopify/callback",
-  "https://competition-double-tc-likewise.trycloudflare.com/api/auth/callback"
-]
+redirect_urls = ["https://ranking-recreational-newman-stones.trycloudflare.com/auth/callback", "https://ranking-recreational-newman-stones.trycloudflare.com/auth/shopify/callback", "https://ranking-recreational-newman-stones.trycloudflare.com/api/auth/callback"]
+
+[app_proxy]
+url = "https://ranking-recreational-newman-stones.trycloudflare.com/api/proxy"
+subpath = "proxy"
+prefix = "apps"
 
 [pos]
 embedded = false
