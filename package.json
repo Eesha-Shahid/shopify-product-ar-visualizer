@@ -47,6 +47,7 @@
     "react-phone-number-input": "^3.4.12",
     "react-qr-code": "^2.0.15",
     "react-responsive-carousel": "^3.2.23",
+    "resend": "^6.6.0",
     "swiper": "^11.2.8",
     "three": "^0.172.0",
     "vite-tsconfig-paths": "^5.0.1"

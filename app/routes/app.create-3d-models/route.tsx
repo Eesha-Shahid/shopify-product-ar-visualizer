@@ -1,8 +1,7 @@
 import { BlockStack, Box, Page, Text } from "@shopify/polaris";
 import { Accordion, NewModelForm } from "app/components";
-import { sendNewModelRequest } from "app/api/sendgrid/sendgrid.server";
 import { authenticate } from "app/shopify.server";
-import { getProductList } from "app/api";
+import { getProductList, sendNewModelRequest } from "app/api";
 
 // Types
 import type { ActionFunctionArgs, LoaderFunction, LoaderFunctionArgs } from "@remix-run/node";

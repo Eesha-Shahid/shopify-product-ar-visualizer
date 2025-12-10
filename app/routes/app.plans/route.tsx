@@ -37,7 +37,6 @@ import {
 } from "app/utils";
 
 import { planDetails } from "app/constants";
-import { sendCustomConfiguratorEmail } from "app/api/sendgrid/sendgrid.server";
 import { PlanType, ToneValue } from "app/constants/enums";
 import { authenticate } from "app/shopify.server";
 import { cancelSubscription } from "app/api/subscription.server";
@@ -46,6 +45,7 @@ import { cancelSubscription } from "app/api/subscription.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import type { ConfiguratorFormType, IProductVisualiser } from "app/models";
 import { HttpError } from "app/utils/error";
+import { sendCustomConfiguratorEmail } from "app/api";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {

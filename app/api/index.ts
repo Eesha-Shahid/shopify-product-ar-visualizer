@@ -51,6 +51,7 @@ import {
 import { uploadToStorage, deleteFromStorage } from "./shopify/shopify.server";
 import { deleteFiles, uploadFile } from "./file.server";
 import { deleteVariants } from "./variant.server";
+import { sendCustomConfiguratorEmail, sendNewModelRequest } from "./resend/resend.server";
 
 export {
   // Connected Products
@@ -109,4 +110,8 @@ export {
   // Shopify APIs
   uploadToStorage,
   deleteFromStorage,
+
+  // Resend
+  sendCustomConfiguratorEmail,
+  sendNewModelRequest,
 };
