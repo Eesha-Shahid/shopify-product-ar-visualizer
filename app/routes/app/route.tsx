@@ -9,20 +9,20 @@ import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 
 // Types
 import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
+import { resolveAll } from "app/utils";
 
 export const links = () => [{ rel: "stylesheet", href: polarisStyles }];
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { billing } = await authenticate.admin(request);
+  const { billing, session } = await authenticate.admin(request);
   const { appSubscriptions, hasActivePayment } = await billing.check();
 
-  const res = await getGeneralSettings();
-  const generalSettings = await res.json();
+  const [ response ] = await resolveAll([ getGeneralSettings(session.shop) ])
   return Response.json({ 
     apiKey: process.env.SHOPIFY_API_KEY || "", 
     hasActivePayment,
     currentPlan: appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
-    generalSettings: generalSettings.data
+    generalSettings: response.data
   });
 };
 

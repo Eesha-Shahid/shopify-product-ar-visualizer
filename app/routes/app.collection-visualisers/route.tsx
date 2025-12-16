@@ -1,24 +1,29 @@
+import { useEffect } from "react";
 import { useLoaderData } from "@remix-run/react";
 import { Page } from "@shopify/polaris";
 import { CustomTable } from "app/components";
 import { getAllCollectionVisualisers } from "app/api";
-import { ICollectionVisualiser } from "app/models";
+import { authenticate } from "app/shopify.server";
 import {
   prepareFailedResponse,
   prepareSuccessResponse,
   resolveAll,
-  ResponsePayload,
 } from "app/utils";
-import { useEffect } from "react";
 
-export const loader = async() => {
+// Types
+import type { ICollectionVisualiser } from "app/models";
+import type { ResponsePayload } from "app/utils";
+import type { LoaderFunctionArgs } from "@remix-run/node";
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
-    const [ visualisers ] = await resolveAll([ getAllCollectionVisualisers() ]);
-    if (visualisers.error) {
-      throw new Error(visualisers.error)
-    }
+    const { session } = await authenticate.admin(request);
+    const [response] = await resolveAll([
+      getAllCollectionVisualisers(session.shop),
+    ]);
+    if (response.error) throw new Error(response.error);
     return prepareSuccessResponse(
-      { visualisers: visualisers.data },
+      { visualisers: response.data },
       "Fetched Collection Visualisers Data Successfully",
     );
   } catch (error) {
@@ -27,7 +32,7 @@ export const loader = async() => {
       "Failed to Fetch Collection Visualisers Data",
     );
   }
-}
+};
 
 export default function CollectionVisualisersRoute() {
   const { data, error, message } =
@@ -49,9 +54,9 @@ export default function CollectionVisualisersRoute() {
 
   useEffect(() => {
     if (error && message) {
-      shopify.toast.show(message)
+      shopify.toast.show(message);
     }
-  }, [error])
+  }, [error, message]);
 
   return (
     <Page
@@ -71,10 +76,9 @@ export default function CollectionVisualisersRoute() {
           { title: "Linked Pages / Products", key: "pages" },
         ]}
         renderers={{
-          productVisualisers: (value: any[]) => 
+          productVisualisers: (value: any[]) =>
             Array.isArray(value) ? value.length : "-",
-          pages: (value: any[]) => 
-            Array.isArray(value) ? value.length : "-",
+          pages: (value: any[]) => (Array.isArray(value) ? value.length : "-"),
         }}
         primaryRoute={"collection-visualiser"}
         actions={actions}

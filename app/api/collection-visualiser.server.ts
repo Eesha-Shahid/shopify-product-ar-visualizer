@@ -10,6 +10,7 @@ const createCollectionVisualier = async(
   connectedVisualisers: number[]
 ): Promise<Response> => {
   try {
+    if (!collectionVisualiser.shop) throw new HttpError("Unauthorized Access", 401);
     if (collectionVisualiser.name === '') {
       throw new HttpError("Visualiser name cannot be empty!", 400)
     }
@@ -17,6 +18,7 @@ const createCollectionVisualier = async(
     const data = await db.collectionVisualiser.create({
       data: {
         name: collectionVisualiser.name,
+        shop: collectionVisualiser.shop,
         status: collectionVisualiser.status,
         productVisualisers: {
           create: connectedVisualisers.map((value) => ({
@@ -38,14 +40,15 @@ const createCollectionVisualier = async(
   }
 }
 
-const getCollectionVisualiser = async(visualiserID: number | null) => {
+const getCollectionVisualiser = async(shop: string, visualiserID: number | null) => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     if (!visualiserID) {
       throw new HttpError("Missing visualiser ID", 400)
     }
   
     const data = await db.collectionVisualiser.findFirst({
-      where: { id: visualiserID },
+      where: { id: visualiserID, shop: shop },
       include: {
         productVisualisers: true
       },
@@ -60,9 +63,11 @@ const getCollectionVisualiser = async(visualiserID: number | null) => {
   }
 }
 
-const getAllCollectionVisualisers = async(): Promise<Response> => {
+const getAllCollectionVisualisers = async(shop: string): Promise<Response> => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     const data = await db.collectionVisualiser.findMany({
+      where: { shop: shop },
       include: {
         productVisualisers: true,
         pages: true
@@ -85,8 +90,9 @@ const getAllCollectionVisualisers = async(): Promise<Response> => {
   }
 }
 
-const deleteCollectionVisualiserbyProductVisualiserID = async(visualiserID: number | null) => {
+const deleteCollectionVisualiserbyProductVisualiserID = async(shop: string, visualiserID: number | null) => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     if (!visualiserID) {
       throw new HttpError("Missing visualiser ID", 400)
     }
@@ -94,10 +100,10 @@ const deleteCollectionVisualiserbyProductVisualiserID = async(visualiserID: numb
       where: { collectionVisualiserId: visualiserID },
     });
     await db.pageSettings.deleteMany({
-      where: { collectionVisualiserId: visualiserID }
+      where: { collectionVisualiserId: visualiserID, shop: shop }
     })
     await db.collectionVisualiser.delete({
-      where: { id: visualiserID }
+      where: { id: visualiserID, shop: shop }
     });
     return prepareSuccessResponse(null, "Deleted Collection Visualiser Successfully")
   } catch (error) {
@@ -131,6 +137,7 @@ const updateCollectionVisualiser = async(
   updateIds: number[]
 ) => {
   try {
+    if (!collectionVisualiser.shop) throw new HttpError("Unauthorized Access", 401);
     const toCreate = updateIds
       .filter(updateId => !updateId || !previousIds.includes(updateId))
       .map((value) => ({
@@ -147,6 +154,7 @@ const updateCollectionVisualiser = async(
       where: { id: collectionVisualiser.id },
       data: {
         name: collectionVisualiser.name,
+        shop: collectionVisualiser.shop,
         status: collectionVisualiser.status,
         productVisualisers: {
           createMany: {
@@ -158,6 +166,9 @@ const updateCollectionVisualiser = async(
     });    
     return prepareSuccessResponse(null, "Updated Collection Visualiser Successfully")
   } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status)  
+    }
     return prepareFailedResponse(error, "Failed to Update Collection Visualiser")
   }
 }

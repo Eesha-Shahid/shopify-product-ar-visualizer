@@ -1,6 +1,7 @@
 import db from "app/utils/db.server";
 import { FileUploadType, StatusType } from "app/constants/enums";
-import { Variant } from "@prisma/client";
+import { HttpError } from "app/utils/error";
+import { authenticate } from "app/shopify.server";
 import {
   addConnectedProducts,
   deleteCollectionVisualisersByProductVisualiserID,
@@ -17,12 +18,15 @@ import {
 
 // Types
 import type { CustomFile, IProductVisualiser, IVariant } from "app/models";
-import { HttpError } from "app/utils/error";
+import type { Variant } from "@prisma/client";
+import type { AdminApiContextWithoutRest } from "node_modules/@shopify/shopify-app-remix/dist/ts/server/clients";
 
-const getProductVisualisers = async (): Promise<Response> => {
+const getProductVisualisers = async (shop: string): Promise<Response> => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     const data = await db.productVisualiser.findMany({
       where: {
+        shop: shop,
         status: {
           not: StatusType.Disabled,
         },
@@ -44,16 +48,21 @@ const getProductVisualisers = async (): Promise<Response> => {
     });
     return prepareSuccessResponse(data, "Product Visualisers Fetched Successfully");
   } catch (error) {
+    if (error instanceof HttpError) {
+      return prepareFailedResponse(error.message, null, error.status);
+    }
     return prepareFailedResponse(error, "Failed to Fetch Product Visualisers");
   }
 };
 
 const getProductVisualiserByID = async (
+  shop: string,
   visualiserID: number,
 ): Promise<Response> => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     const data = await db.productVisualiser.findUnique({
-      where: { id: visualiserID },
+      where: { id: visualiserID, shop: shop },
       include: {
         thumbnailFile: true,
         variants: {
@@ -84,6 +93,8 @@ const createProductVisualiser = async (
   },
 ): Promise<Response> => {
   try {
+    const { admin } = await authenticate.admin(request);
+    if (!productVisualiser.shop) throw new HttpError("Unauthorized Access", 401);
     if (productVisualiser.name === "") {
       throw new HttpError("Visualiser name cannot be empty!", 400)
     }
@@ -94,7 +105,7 @@ const createProductVisualiser = async (
 
     const [uploadedThumbnail] = await resolveAll([
       uploadFile(
-        request,
+        admin,
         productVisualiser.thumbnailFile?.url as File,
         `Thumbnail Image`,
         FileUploadType.Image,
@@ -113,7 +124,7 @@ const createProductVisualiser = async (
         if (variant.glbFile?.url) {
           const [glbResponse] = await resolveAll([
             uploadFile(
-              request,
+              admin,
               (variant.glbFile as CustomFile).url as File,
               "GLB File",
               FileUploadType.Glb,
@@ -129,7 +140,7 @@ const createProductVisualiser = async (
         if (variant.usdzFile?.url) {
           const [usdzResponse] = await resolveAll([
             uploadFile(
-              request,
+              admin,
               (variant.usdzFile as CustomFile).url as File,
               "USDZ File",
               FileUploadType.Usdz,
@@ -144,7 +155,7 @@ const createProductVisualiser = async (
         if (variant.iconFile?.url) {
           const [iconResponse] = await resolveAll([
             uploadFile(
-              request,
+              admin,
               (variant.iconFile as CustomFile).url as File,
               "Icon File",
               FileUploadType.Image,
@@ -175,6 +186,7 @@ const createProductVisualiser = async (
     const visualiser = await db.productVisualiser.create({
       data: {
         name: productVisualiser.name,
+        shop: productVisualiser.shop,
         metricUnit: productVisualiser.metricUnit,
         imperialUnit: productVisualiser.imperialUnit,
         status: productVisualiser.status,
@@ -200,7 +212,7 @@ const createProductVisualiser = async (
 };
 
 const updateProductVisualiser = async (
-  request: Request,
+  admin: AdminApiContextWithoutRest,
   productVisualiser: Omit<IProductVisualiser, "connectedProducts">,
   previousVisualiser: {
     thumbnailId: string;
@@ -208,6 +220,7 @@ const updateProductVisualiser = async (
   },
 ): Promise<Response> => {
   try {
+    if (!productVisualiser.shop) throw new HttpError("Unauthorized Access", 401);
     if (!productVisualiser.name || productVisualiser.name === "") {
       throw new HttpError(
         "Visualiser name cannot be empty!",
@@ -232,7 +245,7 @@ const updateProductVisualiser = async (
     if (productVisualiser.thumbnailFile?.url instanceof File) {
       const [ thumbResponse ] = await resolveAll([
         uploadFile(
-          request,
+          admin,
           productVisualiser.thumbnailFile.url,
           `Thumbnail Image`,
           FileUploadType.Image,
@@ -280,7 +293,7 @@ const updateProductVisualiser = async (
             }
             const [ uploadedFile ] = await resolveAll([
               uploadFile(
-                request,
+                admin,
                 fileData.url as File,
                 label,
                 type,
@@ -350,6 +363,7 @@ const updateProductVisualiser = async (
       where: { id: productVisualiser.id },
       data: {
         name: productVisualiser.name,
+        shop: productVisualiser.shop,
         metricUnit: productVisualiser.metricUnit,
         imperialUnit: productVisualiser.imperialUnit,
         status: productVisualiser.status,
@@ -365,7 +379,7 @@ const updateProductVisualiser = async (
     });
 
     const [ deleteResponse ] = await resolveAll([
-      deleteFiles(request, fileIdsToDelete, {
+      deleteFiles(admin, fileIdsToDelete, {
         deleteFromDb: false,
         deleteFromStorage: true,
       })
@@ -383,16 +397,16 @@ const updateProductVisualiser = async (
 };
 
 const deleteProductVisualiser = async (
-  request: Request,
+  admin: AdminApiContextWithoutRest,
+  shop: string,
   visualiserID: number | null,
 ): Promise<Response> => {
   try {
-    if (!visualiserID) {
-      throw new HttpError("Missing Visualiser ID", 400);
-    }
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
+    if (!visualiserID) throw new HttpError("Missing Visualiser ID", 400);
 
     const [visualiser] = await resolveAll([
-      getProductVisualiserByID(visualiserID),
+      getProductVisualiserByID(shop, visualiserID),
     ]);
     if (visualiser.error) {
       throw new Error(visualiser.error)
@@ -427,7 +441,7 @@ const deleteProductVisualiser = async (
       where: { id: visualiserID },
     });
 
-    const [deleteFileResponse] =  await resolveAll([ deleteFiles(request, fileIdsToDelete) ]);
+    const [deleteFileResponse] =  await resolveAll([ deleteFiles(admin, fileIdsToDelete) ]);
     if (deleteFileResponse.error) {
       throw new Error(deleteFileResponse.error)
     }
@@ -441,6 +455,7 @@ const deleteProductVisualiser = async (
 };
 
 const disableProductVisualisers = async (
+  shop: string,
   removeIds: number[],
 ): Promise<Response> => {
   try {
@@ -449,6 +464,7 @@ const disableProductVisualisers = async (
         id: {
           in: removeIds,
         },
+        shop: shop,
       },
       data: {
         status: StatusType.Disabled,

@@ -23,7 +23,7 @@ export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) =>
   const type = url.searchParams.get("type");
 
   if (type === "defaults") {
-    return await getGeneralSettings();
+    return await getGeneralSettings(session.shop);
   }
 
   if (!blockID) {
@@ -41,14 +41,14 @@ export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) =>
       if (!productID) {
         return prepareFailedResponse("Missing Product ID", null, 400);
       }
-      return await getVariantsByProductId(productID as string);
+      return await getVariantsByProductId(session.shop, productID as string);
 
     case BlockHandle.COLLECTION_VISUALISER:
       const pageID = url.searchParams.get("pageID");
       if (!pageID) {
         return prepareFailedResponse("Missing Page ID", null, 400)    
       }
-      return await getCollectionVisualiserByPageId(Number(pageID));
+      return await getCollectionVisualiserByPageId(session.shop, Number(pageID));
     default:
       return prepareFailedResponse("Unknown Block Type", null, 400);
   }

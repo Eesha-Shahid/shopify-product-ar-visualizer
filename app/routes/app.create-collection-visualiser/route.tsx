@@ -36,7 +36,6 @@ import {
   prepareFailedResponse,
   prepareSuccessResponse,
   resolveAll,
-  ResponsePayload,
 } from "app/utils";
 
 import { StatusType } from "app/constants/enums";
@@ -50,19 +49,24 @@ import type {
   LoaderFunctionArgs,
 } from "@remix-run/node";
 import type { PageItem } from "app/components/collection-visualiser/connectedPages";
+import type { ResponsePayload } from "app/utils";
+import { authenticate } from "app/shopify.server";
 
 export const loader: LoaderFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   try {
-    const [productVisualisers, pages] = await resolveAll([
-      getProductVisualisers(),
-      getAllPages(request),
+    const { session } = await authenticate.admin(request);
+    const [visualisersResponse, pagesResponse] = await resolveAll([
+      getProductVisualisers(session.shop),
+      getAllPages(request, session.shop),
     ]);
+    if (visualisersResponse.error) throw new Error(visualisersResponse.error);
+    if (pagesResponse.error) throw new Error(pagesResponse.error);
     return prepareSuccessResponse(
       {
-        productVisualisers: productVisualisers.data,
-        pages: pages.data,
+        productVisualisers: visualisersResponse.data,
+        pages: pagesResponse.data,
       },
       "Fetched Create Collection Visualiser Data Successfully",
     );
@@ -74,23 +78,35 @@ export const loader: LoaderFunction = async ({
   }
 };
 
-export const action: ActionFunction = async ({ request }: ActionFunctionArgs) => {
+export const action: ActionFunction = async ({
+  request,
+}: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
   const formData = Object.fromEntries(await request.formData());
   try {
-    const [visualiser] = await resolveAll([
+    const [visualiserResponse] = await resolveAll([
       createCollectionVisualier(
         {
           name: formData.name as string,
+          shop: session.shop,
           status: formData.status as StatusType,
         },
         JSON.parse(formData.connectedVisualisers as string) as number[],
       ),
     ]);
+    if (visualiserResponse.error) throw new Error(visualiserResponse.error);
     const selectedItemsRaw = formData.selectedItems;
     const selectedItems = selectedItemsRaw
       ? (JSON.parse(selectedItemsRaw as string) as PageItem[])
       : [];
-    await updateConnectedPages(visualiser.data.id, selectedItems);
+    const [updateResponse] = await resolveAll([
+      updateConnectedPages(
+        session.shop,
+        visualiserResponse.data.id,
+        selectedItems,
+      )
+    ]);
+    if (updateResponse.error) throw new Error(updateResponse.error);
     return redirect("/app/collection-visualisers");
   } catch (error) {
     return prepareFailedResponse(

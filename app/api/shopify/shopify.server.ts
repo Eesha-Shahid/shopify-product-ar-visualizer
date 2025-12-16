@@ -1,7 +1,6 @@
 import { redirect } from "@remix-run/node";
 import { resourceTypeMap, mimeTypesMap, contentTypeMap } from "app/constants";
 import { FileUploadStatus, type FileUploadType } from "app/constants/enums";
-import { authenticate } from "app/shopify.server";
 import {
   prepareFailedResponse,
   prepareSuccessResponse,
@@ -10,6 +9,7 @@ import {
 import { FILE_CREATE, FILE_DELETE, STAGED_UPLOADS_CREATE } from "./mutation";
 import { GET_FILE } from "./query";
 import { HttpError } from "app/utils/error";
+import { AdminApiContextWithoutRest } from "node_modules/@shopify/shopify-app-remix/dist/ts/server/clients";
 
 const stagedUploadsCreate = async(
   admin: any,
@@ -198,14 +198,12 @@ const fileStatusPoll = async (
 };
 
 const uploadToStorage = async (
-  request: Request,
+  admin: AdminApiContextWithoutRest,
   file: File | null,
   alt: string,
   uploadType: FileUploadType,
 ): Promise<Response> => {
   try {
-    const { admin } = await authenticate.admin(request);
-
     if (!admin) {
       return redirect("/app/auth");
     }
@@ -275,15 +273,10 @@ const uploadToStorage = async (
 };
 
 const deleteFromStorage = async (
-  request: Request,
+  admin: AdminApiContextWithoutRest,
   files: string[],
 ): Promise<Response> => {
   try {
-    const { admin } = await authenticate.admin(request);
-
-    if (!admin) {
-      return redirect("/app/auth");
-    }
 
     await admin.graphql(FILE_DELETE, { variables: { fileIds: files } });
     return prepareSuccessResponse(

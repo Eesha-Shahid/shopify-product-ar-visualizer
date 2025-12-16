@@ -5,15 +5,19 @@ import { metricLabels, imperialLabels } from "app/constants";
 import { ImperialUnit, MetricUnit, PlanType } from "app/constants/enums";
 import { useSubmit, useNavigation, useLoaderData, useRouteLoaderData } from "@remix-run/react";
 import { createGeneralSettings, getGeneralSettings, updateGeneralSettings } from "app/api";
-import { prepareFailedResponse, prepareSuccessResponse, resolveAll, ResponsePayload } from "app/utils";
+import { prepareFailedResponse, prepareSuccessResponse, resolveAll } from "app/utils";
+import { authenticate } from "app/shopify.server";
 
 // Types
-import type { ActionFunction, ActionFunctionArgs, LoaderFunction } from "@remix-run/node";
+import type { ActionFunction, ActionFunctionArgs, LoaderFunction, LoaderFunctionArgs } from "@remix-run/node";
 import type { IRootData, IGeneralSettings } from "app/models";
+import type { ResponsePayload } from "app/utils";
+import type { GeneralSettings } from "@prisma/client";
 
-export const loader: LoaderFunction = async () => {
+export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) => {
   try {
-    const [ generalSettings ] = await resolveAll([ getGeneralSettings() ]);
+    const { session } = await authenticate.admin(request);
+    const [ generalSettings ] = await resolveAll([ getGeneralSettings(session.shop) ]);
     return prepareSuccessResponse({ generalSettings: generalSettings.data }, "Fetched Settings Data Successfully")
   } catch (error) {
     return prepareFailedResponse(error, "Failed to Fetch Settings Data")
@@ -22,6 +26,7 @@ export const loader: LoaderFunction = async () => {
 
 export const action: ActionFunction = async ({ request }: ActionFunctionArgs) => {
   try {
+    const { session } = await authenticate.admin(request);
     const formData = Object.fromEntries(await request.formData());
   
     const {
@@ -34,7 +39,8 @@ export const action: ActionFunction = async ({ request }: ActionFunctionArgs) =>
       displayBranding,
     } = formData;
   
-    const parsedSettings: Omit<IGeneralSettings, 'id'> = {
+    const parsedSettings: Omit<GeneralSettings, 'id'> = {
+      shop: session.shop,
       metricUnit: String(metricUnit) as MetricUnit,
       imperialUnit: String(imperialUnit) as ImperialUnit,
       decimalUnit: Number(decimalUnit) as 0 | 1 | 2 | 3,

@@ -7,35 +7,40 @@ import db from "app/utils/db.server";
 import { getPageSettingsByID, getConnectedProductById } from "app/api";
 import { HttpError } from "app/utils/error";
 
-const getVariantsByProductId = async (productID: string) => {
+const getVariantsByProductId = async (shop: string, productID: string) => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     if (!productID) {
       throw new HttpError("Missing product ID", 400);
     }
     const [connectedProduct] = await resolveAll([
       getConnectedProductById(`gid://shopify/Product/${productID}`),
     ]);
-    const variants = connectedProduct.data ? connectedProduct.data.productVisualiser.variants : null;
+    const variants = connectedProduct.data
+      ? connectedProduct.data.productVisualiser.variants
+      : null;
     return prepareSuccessResponse(
       variants,
       "Product Visualiser Fetched Successfully",
     );
   } catch (error) {
     if (error instanceof HttpError) {
-      return prepareFailedResponse(error.message, null, error.status)  
+      return prepareFailedResponse(error.message, null, error.status);
     }
     return prepareFailedResponse(error, "Failed to Fetch Product Visualiser");
   }
 };
 
 const getCollectionVisualiserByPageId = async (
+  shop: string,
   pageID: number,
 ): Promise<Response> => {
   try {
+    if (!shop) throw new HttpError("Unauthorized Access", 401);
     if (!pageID) {
       throw new HttpError("Missing page ID", 400);
     }
-    const [pagesResponse] = await resolveAll([getPageSettingsByID(pageID)]);
+    const [pagesResponse] = await resolveAll([getPageSettingsByID(shop, pageID)]);
     const visualiserID = pagesResponse.data.collectionVisualiser.id;
 
     if (!visualiserID) {
@@ -74,7 +79,7 @@ const getCollectionVisualiserByPageId = async (
     );
   } catch (error) {
     if (error instanceof HttpError) {
-      return prepareFailedResponse(error.message, null, error.status)  
+      return prepareFailedResponse(error.message, null, error.status);
     }
     return prepareFailedResponse(
       error,
@@ -83,7 +88,4 @@ const getCollectionVisualiserByPageId = async (
   }
 };
 
-export {
-  getCollectionVisualiserByPageId,
-  getVariantsByProductId,
-};
+export { getCollectionVisualiserByPageId, getVariantsByProductId };

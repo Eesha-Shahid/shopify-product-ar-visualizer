@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { TitleBar } from "@shopify/app-bridge-react";
+import { AcceptedFileType, StatusType, ToneValue } from "app/constants/enums";
+import { HttpError } from "app/utils/error";
+import { authenticate } from "app/shopify.server";
 import {
   useLoaderData,
   useNavigate,
@@ -14,7 +18,6 @@ import {
   PageActions,
 } from "@shopify/polaris";
 
-import { TitleBar } from "@shopify/app-bridge-react";
 
 import {
   redirect,
@@ -49,10 +52,8 @@ import {
   prepareFailedResponse,
   prepareSuccessResponse,
   resolveAll,
-  ResponsePayload,
   validateProductVisualiser,
 } from "app/utils";
-import { AcceptedFileType, StatusType, ToneValue } from "app/constants/enums";
 
 // Types
 import type { ActionFunction, LoaderFunction } from "@remix-run/node";
@@ -60,9 +61,10 @@ import type { ImperialUnit, MetricUnit } from "app/constants/enums";
 import type { Product } from "app/components/product-visualiser/ConnectedProducts";
 import type { IVariant, IProductVisualiser, CustomFile } from "app/models";
 import type { VariantError } from "app/components/variant/VariantsList";
-import { HttpError } from "app/utils/error";
+import type { ResponsePayload } from 'app/utils';
 
 export const loader: LoaderFunction = async ({ request, params }) => {
+  const { session } = await authenticate.admin(request);
   const { id } = params;
   const numericId = Number(id);
 
@@ -72,7 +74,7 @@ export const loader: LoaderFunction = async ({ request, params }) => {
 
   try {
     const [productVisualiser, connectedProducts, products] = await resolveAll([
-      getProductVisualiserByID(numericId),
+      getProductVisualiserByID(session.shop, numericId),
       getConnectedProducts(numericId),
       getProductList(request, numericId),
     ]);
@@ -97,6 +99,7 @@ export const loader: LoaderFunction = async ({ request, params }) => {
 };
 
 export const action: ActionFunction = async ({ request, params }) => {
+  const { admin, session } = await authenticate.admin(request);
   const { id } = params;
   const numericId = Number(id);
 
@@ -108,9 +111,8 @@ export const action: ActionFunction = async ({ request, params }) => {
     uploadHandler,
   );
   try {
-
     if (!id) {
-      throw new HttpError("Missing Visualiser ID", 400)
+      throw new HttpError("Missing Visualiser ID", 400);
     }
 
     switch (formData.get("formAction")) {
@@ -128,7 +130,7 @@ export const action: ActionFunction = async ({ request, params }) => {
         );
 
       case "delete-visualiser":
-        await deleteProductVisualiser(request, numericId);
+        await deleteProductVisualiser(admin, session.shop, numericId);
         return redirect("/app/product-visualisers");
 
       default: {
@@ -172,9 +174,10 @@ export const action: ActionFunction = async ({ request, params }) => {
         );
 
         await updateProductVisualiser(
-          request,
+          admin,
           {
             id: numericId,
+            shop: session.shop,
             name: formData.get("name") as string,
             metricUnit: formData.get("metricUnit") as MetricUnit,
             imperialUnit: formData.get("imperialUnit") as ImperialUnit,

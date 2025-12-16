@@ -15,19 +15,23 @@ import {
   prepareFailedResponse,
   prepareSuccessResponse,
   resolveAll,
-  ResponsePayload,
 } from "app/utils";
 import { getProductVisualisers } from "app/api";
 import { ToneValue } from "app/constants/enums";
+import { authenticate } from "app/shopify.server";
 
 // Types
 import type { IProductVisualiser, IRootData } from "app/models";
+import type { ResponsePayload } from 'app/utils';
+import type { LoaderFunctionArgs } from "@remix-run/node";
 
-export const loader = async() => {
+export const loader = async({ request }: LoaderFunctionArgs) => {
   try {
-    const [visualisers] = await resolveAll([getProductVisualisers()]);
+    const { session } = await authenticate.admin(request);
+    const [ response ] = await resolveAll([getProductVisualisers(session.shop)]);
+    if (response.error) throw new Error(response.error);
     return prepareSuccessResponse(
-      { visualisers: visualisers.data },
+      { visualisers: response.data },
       "Fetched Product Visualisers Data Successfully",
     );
   } catch (error) {

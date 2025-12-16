@@ -50,7 +50,6 @@ import {
   prepareFailedResponse,
   prepareSuccessResponse,
   resolveAll,
-  ResponsePayload,
   validateProductVisualiser,
 } from "app/utils";
 
@@ -71,9 +70,11 @@ import type {
 } from "app/models";
 import type { Product } from "app/components/product-visualiser/ConnectedProducts";
 import type { VariantError } from "app/components/variant/VariantsList";
+import type { ResponsePayload } from 'app/utils';
+import { authenticate } from "app/shopify.server";
 
 interface FormState
-  extends Omit<IProductVisualiser, "id" | "connectedProducts"> {
+  extends Omit<IProductVisualiser, "id" | "connectedProducts" | "shop"> {
   connectedProducts: { id: string; title?: string; thumbnail?: string }[];
 }
 
@@ -81,6 +82,7 @@ export const action: ActionFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   try {
+    const { session } = await authenticate.admin(request);
     const uploadHandler = unstable_createMemoryUploadHandler({
       maxPartSize: 20 * 1024 * 1024,
     });
@@ -112,6 +114,7 @@ export const action: ActionFunction = async ({
       "id" | "connectedProducts"
     > & { connectedProducts: string[] } = {
       name: name as string,
+      shop: session.shop,
       metricUnit: metricUnit as MetricUnit,
       imperialUnit: imperialUnit as ImperialUnit,
       status: status as StatusType,
@@ -129,12 +132,10 @@ export const action: ActionFunction = async ({
       ) as IVariant[],
       connectedProducts: JSON.parse(connectedProducts as string) as string[],
     };
-    const response = await createProductVisualiser(request, parsedVisualiser);
-    const data = await response.json();
-
-    if (data.error) {
-      throw new Error(data.error)
-    }
+    const [response] = await resolveAll([
+      createProductVisualiser(request, parsedVisualiser)
+    ])
+    if (response.error) throw new Error(response.error)
 
     return redirect("/app/product-visualisers");
   } catch (error) {
@@ -165,7 +166,7 @@ const CreateVisualiser = () => {
   const submit = useSubmit();
   const isSubmitting = navigation.state === "submitting";
   const { currentPlan } = useRouteLoaderData("routes/app") as IRootData;
-  const { data, error } = useLoaderData<ResponsePayload<{ products: Product[] }>>();
+  const { data, error, message } = useLoaderData<ResponsePayload<{ products: Product[] }>>();
   const { products } = data;
   const actionData = useActionData<ResponsePayload<null>>();
 
@@ -177,6 +178,12 @@ const CreateVisualiser = () => {
     content: null,
     visibile: false,
   });
+
+  useEffect(() => {
+    if (error && message) {
+      shopify.toast.show(message);
+    }
+  }, [error, message])
 
   const [formState, setFormState] = useState<FormState>({
     name: "",

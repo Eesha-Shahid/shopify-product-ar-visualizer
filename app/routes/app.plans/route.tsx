@@ -32,27 +32,27 @@ import {
   getVisualiserSkuLimit,
   prepareFailedResponse,
   prepareSuccessResponse,
-  resolveAll,
-  ResponsePayload,
+  resolveAll
 } from "app/utils";
 
 import { planDetails } from "app/constants";
 import { PlanType, ToneValue } from "app/constants/enums";
 import { authenticate } from "app/shopify.server";
 import { cancelSubscription } from "app/api/subscription.server";
+import { HttpError } from "app/utils/error";
 
 // Types
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import type { ConfiguratorFormType, IProductVisualiser } from "app/models";
-import { HttpError } from "app/utils/error";
+import type { ResponsePayload } from 'app/utils';
 import { sendCustomConfiguratorEmail } from "app/api";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
-    const { billing } = await authenticate.admin(request);
+    const { session, billing } = await authenticate.admin(request);
     const billingRes = await billing.check();
     const { appSubscriptions } = billingRes;
-    const [ productVisualisers ] = await resolveAll([ getProductVisualisers() ]);
+    const [ productVisualisers ] = await resolveAll([ getProductVisualisers(session.shop) ]);
     return prepareSuccessResponse({
         currentPlan:
           appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
@@ -72,10 +72,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   try {
     switch (formAction) {
       case "custom-configurator-request":
-        return await sendCustomConfiguratorEmail({
-          ...(data as unknown as ConfiguratorFormType),
-          shop: `https://${session.shop}`,
-        });
+        const [ response ] = await resolveAll([
+          sendCustomConfiguratorEmail({
+            ...(data as unknown as ConfiguratorFormType),
+            shop: `https://${session.shop}`,
+          })
+        ])
+        if (response.error) throw new Error(response.error);
       case "change-plan": {
         const selectedPlan = data.plan as PlanType;
         const selectedIds = JSON.parse(data.selectedItems as string) as number[];
@@ -86,7 +89,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   
         if (selectedPlan === PlanType.STARTER_PLAN) {
           await Promise.all([
-            disableProductVisualisers(selectedIds),
+            disableProductVisualisers(session.shop, selectedIds),
             cancelSubscription(billing)
           ])
           return redirect("/app/plans")
@@ -94,7 +97,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   
         const shop = session.shop.replace(".myshopify.com", "");
         await Promise.all([
-          disableProductVisualisers(selectedIds),
+          disableProductVisualisers(session.shop, selectedIds),
           billing.request({
             plan: selectedPlan,
             isTest: true,
@@ -104,7 +107,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         return prepareSuccessResponse(null, "Plan Updated Successfully");
       }
       default:
-        throw new HttpError("Invalid Form Action", 400)
+        throw new HttpError("Invalid Form Action", 400);
     }
   } catch (error) {
     if (error instanceof HttpError) {

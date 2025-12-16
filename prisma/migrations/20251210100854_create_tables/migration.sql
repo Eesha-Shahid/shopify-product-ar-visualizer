@@ -31,6 +31,7 @@ CREATE TABLE "public"."File" (
 -- CreateTable
 CREATE TABLE "public"."ProductVisualiser" (
     "id" SERIAL NOT NULL,
+    "shop" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "metricUnit" TEXT NOT NULL,
     "imperialUnit" TEXT NOT NULL,
@@ -66,6 +67,7 @@ CREATE TABLE "public"."ConnectedProduct" (
 -- CreateTable
 CREATE TABLE "public"."CollectionVisualiser" (
     "id" SERIAL NOT NULL,
+    "shop" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "status" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -84,6 +86,7 @@ CREATE TABLE "public"."CollectionVisualisersOnProductVisualisers" (
 -- CreateTable
 CREATE TABLE "public"."GeneralSettings" (
     "id" SERIAL NOT NULL,
+    "shop" TEXT NOT NULL,
     "metricUnit" TEXT NOT NULL,
     "imperialUnit" TEXT NOT NULL,
     "decimalUnit" INTEGER NOT NULL,
@@ -97,6 +100,7 @@ CREATE TABLE "public"."GeneralSettings" (
 -- CreateTable
 CREATE TABLE "public"."PageSettings" (
     "id" BIGSERIAL NOT NULL,
+    "shop" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "type" TEXT NOT NULL,
     "collectionVisualiserId" INTEGER,
@@ -115,6 +119,9 @@ CREATE UNIQUE INDEX "Variant_glbFileId_key" ON "public"."Variant"("glbFileId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Variant_usdzFileId_key" ON "public"."Variant"("usdzFileId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "GeneralSettings_shop_key" ON "public"."GeneralSettings"("shop");
 
 -- AddForeignKey
 ALTER TABLE "public"."ProductVisualiser" ADD CONSTRAINT "ProductVisualiser_thumbnailId_fkey" FOREIGN KEY ("thumbnailId") REFERENCES "public"."File"("id") ON DELETE SET NULL ON UPDATE CASCADE;

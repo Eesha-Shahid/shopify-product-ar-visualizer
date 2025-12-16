@@ -1,6 +1,7 @@
 import { StatusType, ToneValue } from "app/constants/enums";
 import { useCallback, useEffect, useState } from "react";
 import { TitleBar } from "@shopify/app-bridge-react";
+import { HttpError } from "app/utils/error";
 import {
   BlockStack,
   Divider,
@@ -52,21 +53,22 @@ import type {
 } from "@remix-run/node";
 import type { ICollectionVisualiser, IProductVisualiser } from "app/models";
 import type { PageItem } from "app/components/collection-visualiser/connectedPages";
-import { HttpError } from "app/utils/error";
+import { authenticate } from "app/shopify.server";
 
 export const loader: LoaderFunction = async ({
   params,
   request,
 }: LoaderFunctionArgs) => {
   try {
+    const { session } = await authenticate.admin(request);
     const { id } = params;
     const numericId = Number(id);
     const [collectionVisualiser, productVisualisers, pages, connectedPages] =
       await resolveAll([
-        getCollectionVisualiser(numericId),
-        getProductVisualisers(),
-        getAllPages(request, numericId),
-        getConnectedPages(request, numericId),
+        getCollectionVisualiser(session.shop, numericId),
+        getProductVisualisers(session.shop),
+        getAllPages(request, session.shop, numericId),
+        getConnectedPages(request, session.shop, numericId),
       ]);
     return prepareSuccessResponse(
       {
@@ -87,6 +89,7 @@ export const loader: LoaderFunction = async ({
 
 export const action: ActionFunction = async ({ request, params }) => {
   try {
+    const { session } = await authenticate.admin(request);
     const formData = Object.fromEntries(await request.formData());
     const { id } = params;
     const numericId = Number(id);
@@ -97,13 +100,14 @@ export const action: ActionFunction = async ({ request, params }) => {
 
     switch (formData.formAction) {
       case "delete-visualiser":
-        await deleteCollectionVisualiserbyProductVisualiserID(numericId);
+        await deleteCollectionVisualiserbyProductVisualiserID(session.shop, numericId);
         return redirect("/app/collection-visualisers");
 
       default:
         await updateCollectionVisualiser(
           {
             id: Number(id),
+            shop: session.shop,
             name: formData.name as string,
             status: formData.status as StatusType,
           },
@@ -115,7 +119,7 @@ export const action: ActionFunction = async ({ request, params }) => {
         const selectedItems = selectedItemsRaw
           ? (JSON.parse(selectedItemsRaw as string) as PageItem[])
           : [];
-        await updateConnectedPages(numericId, selectedItems as PageItem[]);
+        await updateConnectedPages(session.shop, numericId, selectedItems as PageItem[]);
         return redirect("/app/collection-visualisers");
     }
   } catch (error) {
@@ -188,6 +192,8 @@ export default function CollectionVisualiser() {
 
       if (name.trim() === "") {
         handleChange("Name is required!", "error");
+        setTimeout(() => handleChange(undefined, "error"), 3000);
+        return;
       }
 
       formData.append("name", name);

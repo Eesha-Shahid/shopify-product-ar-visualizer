@@ -39,6 +39,7 @@ model File {
 
 model ProductVisualiser {
   id                    Int                                         @id @default(autoincrement())
+  shop                  String
   name                  String
   metricUnit            String
   imperialUnit          String
@@ -76,6 +77,7 @@ model ConnectedProduct {
 
 model CollectionVisualiser {
   id                 Int                                         @id @default(autoincrement())
+  shop               String
   name               String
   status             String
   productVisualisers CollectionVisualisersOnProductVisualisers[]
@@ -94,6 +96,7 @@ model CollectionVisualisersOnProductVisualisers {
 
 model GeneralSettings {
   id               Int     @id @default(autoincrement())
+  shop             String  @unique
   metricUnit       String
   imperialUnit     String
   decimalUnit      Int
@@ -104,6 +107,7 @@ model GeneralSettings {
 
 model PageSettings {
   id                     BigInt                @id @default(autoincrement())
+  shop                   String
   title                  String
   type                   String
   collectionVisualiserId Int?

@@ -40,6 +40,7 @@ export type Tone = `${ToneValue}`;
 export interface IProductVisualiser {
   id: number;
   name: string;
+  shop: string;
   variants: IVariant[];
   metricUnit: MetricUnit;
   imperialUnit: ImperialUnit;
@@ -51,6 +52,7 @@ export interface IProductVisualiser {
 export interface ICollectionVisualiser {
   id: number;
   name: string;
+  shop: string;
   status: StatusType;
   productVisualisers: IProductVisualiser[];
   pages?: PageSettings[];
