@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS "Session" CASCADE;
+
 -- CreateTable
 CREATE TABLE "Session" (
     "id" TEXT NOT NULL,
