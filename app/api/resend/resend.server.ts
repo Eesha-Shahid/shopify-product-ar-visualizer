@@ -24,8 +24,7 @@ const sendEmail = async ({ subject, replyTo, html, text }: EmailData) => {
   try {
     const msg = {
       from: "ShopXR Team <noreply@shopxr.org>",
-      // to: 'info@shopxr.org',
-      to: "eesha@shopxr.org",
+      to: 'info@shopxr.org',
       subject: subject,
       replyTo,
       html: html,
