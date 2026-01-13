@@ -1,19 +1,20 @@
-import { useEffect } from "react";
-import { useLoaderData } from "@remix-run/react";
-import { Page } from "@shopify/polaris";
-import { CustomTable } from "app/components";
+import { useState } from "react";
+import { useLoaderData } from "react-router";
 import { getAllCollectionVisualisers } from "app/api";
 import { authenticate } from "app/shopify.server";
 import {
   prepareFailedResponse,
-  prepareSuccessResponse,
   resolveAll,
+  capitalize,
+  getToneForLabel,
 } from "app/utils";
+import { CustomEmptyState, CustomTabs, PageLayout } from "app/components";
+import { tableLabels } from "app/constants";
+import { StatusType, ToneValue } from "app/constants/enums";
 
 // Types
 import type { ICollectionVisualiser } from "app/models";
-import type { ResponsePayload } from "app/utils";
-import type { LoaderFunctionArgs } from "@remix-run/node";
+import type { LoaderFunctionArgs } from "react-router";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
@@ -22,10 +23,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       getAllCollectionVisualisers(session.shop),
     ]);
     if (response.error) throw new Error(response.error);
-    return prepareSuccessResponse(
-      { visualisers: response.data },
-      "Fetched Collection Visualisers Data Successfully",
-    );
+    return { visualisers: response.data };
   } catch (error) {
     return prepareFailedResponse(
       error,
@@ -35,54 +33,93 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export default function CollectionVisualisersRoute() {
-  const { data, error, message } =
-    useLoaderData<ResponsePayload<{ visualisers: ICollectionVisualiser[] }>>();
-  const { visualisers } = data;
+  const { visualisers } = useLoaderData<{
+    visualisers: ICollectionVisualiser[];
+  }>();
+  const [filterValue, setFilterValue] =
+    useState<keyof typeof tableLabels>("ALL");
+
+  // FILTERING
+  const filteredVisualisers = [...visualisers].filter((v) => {
+    if (filterValue === "ALL") return true;
+    if (filterValue === "ACTIVE") return v.status === StatusType.Active;
+    if (filterValue === "DRAFT") return v.status === StatusType.Draft;
+    if (filterValue === "ARCHIVED") return v.status === StatusType.Archived;
+    return true;
+  });
+
+  const renderTable = () => (
+    <s-section padding="none">
+      <s-table>
+        <s-grid slot="filters" gap="small-200" gridTemplateColumns="1fr auto">
+          <CustomTabs
+            interestFor="table"
+            currentValue={filterValue}
+            onChange={(value) =>
+              setFilterValue(value as keyof typeof tableLabels)
+            }
+            options={Object.entries(tableLabels).map(([key, item]) => ({
+              label: capitalize(item.label),
+              value: key,
+            }))}
+          />
+        </s-grid>
+
+        {/* Table Headers */}
+        <s-table-header-row>
+          <s-table-header listSlot="primary">Name</s-table-header>
+          <s-table-header>Status</s-table-header>
+          <s-table-header>Linked Product Visualisers</s-table-header>
+          <s-table-header>Linked Pages / Products</s-table-header>
+        </s-table-header-row>
+
+        <s-table-body>
+          {filteredVisualisers.map((visualiser) => (
+            <s-table-row key={visualiser.id}>
+              <s-table-cell>
+                <s-clickable
+                  href={`/app/collection-visualiser/${visualiser.id}`}
+                >
+                  <s-text>{visualiser.name}</s-text>
+                </s-clickable>
+              </s-table-cell>
+              <s-table-cell>
+                <s-badge
+                  color="base"
+                  tone={
+                    (getToneForLabel(
+                      visualiser.status as string,
+                    ) as `${ToneValue}`) ?? "info"
+                  }
+                >
+                  {capitalize(visualiser.status)}
+                </s-badge>
+              </s-table-cell>
+              <s-table-cell>
+                {visualiser.productVisualisers.length}
+              </s-table-cell>
+              <s-table-cell>{visualiser.pages?.length}</s-table-cell>
+            </s-table-row>
+          ))}
+        </s-table-body>
+      </s-table>
+      {filteredVisualisers.length === 0 && (
+        <CustomEmptyState keyword="collection visualisers" />
+      )}
+    </s-section>
+  );
 
   const actions = {
     primary: {
-      content: "Create New Collection Visualiser",
-      accessibilityLabel: "Create New Collection Visualiser action label",
-      url: "/app/create-collection-visualiser",
-    },
-    cancel: {
-      onAction: () => {},
-      disabled: false,
-      loading: false,
+      content: "Create New Collection Visualsser",
+      accessibilityLabel: "Create New Collection Visualiser",
+      href: "/app/create-collection-visualiser",
     },
   };
 
-  useEffect(() => {
-    if (error && message) {
-      shopify.toast.show(message);
-    }
-  }, [error, message]);
-
   return (
-    <Page
-      fullWidth
-      title="3D & AR Collection Visualisers"
-      primaryAction={actions.primary}
-    >
-      <CustomTable
-        includeFilters
-        data={visualisers}
-        resourceName={{
-          singular: "collection visualiser",
-          plural: "collection visualisers",
-        }}
-        columns={[
-          { title: "Linked Product Visualisers", key: "productVisualisers" },
-          { title: "Linked Pages / Products", key: "pages" },
-        ]}
-        renderers={{
-          productVisualisers: (value: any[]) =>
-            Array.isArray(value) ? value.length : "-",
-          pages: (value: any[]) => (Array.isArray(value) ? value.length : "-"),
-        }}
-        primaryRoute={"collection-visualiser"}
-        actions={actions}
-      />
-    </Page>
+    <PageLayout title="Collection Visualisers" primaryAction={actions.primary}>
+      {renderTable()}
+    </PageLayout>
   );
 }

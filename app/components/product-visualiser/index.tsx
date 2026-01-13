@@ -1,9 +1,7 @@
-import ConnectedProducts from "./ConnectedProducts";
-import { StatusPreview } from "./StatusPreview";
-import { ThumbnailPreview } from "./ThumbnailPreview";
+import ProductVisualiserForm from "./ProductVisualiserForm";
+import VariantList from "./VariantList";
 
 export {
-  StatusPreview,
-  ThumbnailPreview,
-  ConnectedProducts
+    ProductVisualiserForm,
+    VariantList,
 }

@@ -1,192 +1,182 @@
-import { BlockStack, Box, Button, Combobox, Icon, InlineStack, Listbox, Tag } from "@shopify/polaris";
-import { SearchIcon } from "@shopify/polaris-icons";
-import { escapeSpecialRegExCharacters } from "app/utils";
-import { useCallback, useState } from "react";
+import {useEffect, useRef, useState} from 'react';
+import { CustomComboBoxProps } from './types';
+import { Typography } from '..';
 
-type CustomComboBoxProps = {
-  content: {
-    label: string;
-    placeholder?: string;
-    options: {
-      label: string;
-      value: string;
-    }[];
-    helpText?: React.ReactNode;
-    resourceName: {
-      singular: string;
-      plural: string;
-    }
-  }
-  multiple?: boolean;
-  primaryAction?: {
-    label: string;
-    onAction: () => void;
-  }
-  includeIcon: boolean;
-  onChange: (selected: string | string[], action: 'add' | 'remove') => void;
-}
+const CustomComboBox = ({ label, placeholder, options, selectedOptions, onChange, detail, error }: CustomComboBoxProps) => {
+  const [query, setQuery] = useState('');
+  const [filteredOptions, setFilteredOptions] = useState(options);
 
-const CustomComboBox = ({
-  multiple = false,
-  includeIcon = false,
-  content,
-  primaryAction,
-  onChange
-}: CustomComboBoxProps) => {
-  const [selectedOption, setSelectedOption] = useState<string | undefined>();
-  const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
-  const [inputValue, setInputValue] = useState('');
-  const [options, setOptions] = useState(content.options);
+  const textFieldRef = useRef<any>(null);
+  const checkboxContainerRef = useRef<HTMLDivElement | null>(null);
+  const chipsContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const updateText = useCallback(
-    (value: string) => {
-      setInputValue(value);
+  // 1) Filter options based on text input
+  useEffect(() => {
+    const el = textFieldRef.current;
+    if (!el) return;
 
-      if (value === '') {
-        setOptions(content.options);
-        return;
-      }
+    const handleInput = (event: any) => {
+      const value = event.target?.value ?? '';
+      setQuery(value);
 
-      const filterRegex = new RegExp(escapeSpecialRegExCharacters(value), 'i');
-      const resultOptions = content.options.filter((option) =>
-        option.label.match(filterRegex),
+      const lower = value.toLowerCase();
+      setFilteredOptions(
+        options.filter((c) =>
+          c.label.toLowerCase().includes(lower),
+        ),
       );
-      setOptions(resultOptions);
-    },
-    [content.options],
-  );
+    };
 
-  const updateSelection = useCallback(
-    (selected: string) => {
-      if (multiple) {
-        let updatedSelection: string[];
-        if (selectedOptions.includes(selected)) {
-          updatedSelection = selectedOptions.filter((option) => option !== selected);
-        } else {
-          updatedSelection = [...selectedOptions, selected];
+    el.addEventListener('input', handleInput);
+
+    return () => {
+      el.removeEventListener('input', handleInput);
+    };
+  }, []);
+
+  // 2) Handle checkbox changes (multi-select)
+  useEffect(() => {
+    const container = checkboxContainerRef.current;
+    if (!container) return;
+
+    const handleChange = (event: Event) => {
+      const target = event.target as any;
+      if (!target || target.tagName?.toLowerCase() !== 's-checkbox') return;
+
+      const value = target.value as string | undefined;
+      const checked = !!target.checked;
+
+      if (!value) return;
+
+      onChange((prev) => {
+        const set = new Set(prev);
+        const find = options.find(option => String(option.id)  === value);
+        if (find) {
+          if (checked) {
+            set.add(find);
+          } else {
+            set.delete(find);
+          }
         }
-        setSelectedOptions(updatedSelection);
-        updateText('');
-        onChange(selected, 'add');
+        return Array.from(set);
+      });
+    };
+
+    container.addEventListener('change', handleChange);
+
+    return () => {
+      container.removeEventListener('change', handleChange);
+    };
+  }, []);
+
+  // 3) Handle chip remove clicks
+  useEffect(() => {
+    const container = chipsContainerRef.current;
+    if (!container) return;
+
+    const handleRemove = (event: Event) => {
+      const target = event.target as any;
+      // s-clickable-chip emits a `remove` event; we can listen on the container
+      // but we need to ensure we're actually handling the chip itself
+      const chip = target.closest?.('s-clickable-chip');
+      if (!chip) return;
+
+      const value = chip.getAttribute('data-id') as string | null;
+      if (!value) return;
+
+      onChange((prev) => prev.filter((item) => String(item.id) !== value));
+
+      // Also uncheck the associated checkbox if visible
+      const checkbox = document.querySelector(
+        `s-checkbox[value="${value}"]`,
+      ) as any;
+      if (checkbox) {
+        checkbox.checked = false;
       }
-      else {
-        const matchedOption = options.find((option) => {
-          return option.value.match(selected);
-        });
-  
-        setSelectedOption(selected);
-        setInputValue((matchedOption && matchedOption.label) || '');
-        onChange(selected, 'add');
-      }
-    },
-    [multiple, onChange, options, selectedOptions, updateText],
-  );
+    };
 
-  const optionsMarkup =
-    options.length > 0
-      ? options.map((option) => {
-          const {label, value} = option;
+    container.addEventListener('remove', handleRemove as any);
 
-          return (
-            <Listbox.Option
-              key={`${value}`}
-              value={value}
-              selected={multiple ? selectedOptions.includes(value) : selectedOption === value}
-              accessibilityLabel={label}
-            >
-              {label}
-            </Listbox.Option>
-          );
-        })
-      : null;
-
-  const removeTag = useCallback(
-    (tag: string) => () => {
-      const options = [...selectedOptions];
-      const removedOption = options[options.indexOf(tag), 1]
-      options.splice(options.indexOf(tag), 1);
-      setSelectedOptions(options);
-      onChange(removedOption, 'remove')
-    },
-    [onChange, selectedOptions],
-  );
-
-  const tagsMarkup =
-    <>
-      {selectedOptions.length > 0 && (
-        <InlineStack gap="200">
-          <div style={{ background: 'black', color: 'white', borderRadius: '8px', paddingInline: '8px' }}>
-            <Button 
-              variant='monochromePlain'
-              onClick={() => {
-                setSelectedOptions([]);
-                onChange([], 'remove');
-              }}
-            >
-              Remove all
-            </Button>
-          </div>
-
-        {selectedOptions.map((value) => {
-          const matchedOption = content.options.find((option) => option.value === value);
-          return (
-            <Tag key={value} onRemove={removeTag(value)}>
-              {matchedOption ? matchedOption.label : value}
-            </Tag>
-          );
-        })}
-      </InlineStack>
-      )}
-    </>
+    return () => {
+      container.removeEventListener('remove', handleRemove as any);
+    };
+  }, []);
 
   return (
-    <Combobox
-      allowMultiple={multiple}
-      activator={
-        <BlockStack gap="200">
-          <InlineStack blockAlign="center" gap="400" wrap={false}>
-            <Box width="50%">
-              <Combobox.TextField
-                prefix={includeIcon ? <Icon source={SearchIcon} /> : undefined}
-                onChange={updateText}
-                label={content.label}
-                value={inputValue}
-                placeholder={content.placeholder ?? undefined}
-                autoComplete="off"
-              />
-            </Box>
+    <s-box>
+      <s-stack rowGap="small">
+        <Typography type="heading" text={label} size="sm" />
+        {/* Field that toggles the popover on click */}
+        <s-clickable
+          command="--toggle"
+          commandFor="combobox-checkboxes"
+          padding="none"
+        >
+          <s-text-field
+            ref={textFieldRef}
+            details={detail}
+            id="combobox-query"
+            icon="search"
+            placeholder={placeholder}
+            error={error}
+            value={query}
+            readOnly={false}
+          />
+        </s-clickable>
+      </s-stack>
 
-            {primaryAction && (
-              <div style={{ marginTop: '20px' }}>
-                <Button variant="secondary" onClick={primaryAction.onAction}>
-                  {primaryAction.label}
-                </Button>
-              </div>
+      {/* Selected chips below the field */}
+      <div ref={chipsContainerRef as any}>
+        {selectedOptions.length > 0 && (
+          <s-stack
+            direction="inline"
+            gap="small-200"
+            paddingBlockStart="small-200"
+            alignItems="center"
+          >
+            {selectedOptions.map((item) => (
+              <s-clickable-chip
+                key={item.id}
+                data-id={item.id}
+                removable
+                accessibilityLabel={`Remove ${item.label}`}
+              >
+                {item.label}
+              </s-clickable-chip>
+            ))}
+          </s-stack>
+        )}
+      </div>
+
+      {/* Popover with checkbox list */}
+      <s-popover id="combobox-checkboxes">
+        <s-box padding="small">
+          <div ref={checkboxContainerRef as any}>
+            {filteredOptions.map((option) => (
+              <s-stack
+                key={option.id}
+                direction="inline"
+                alignItems="center"
+                gap="small-200"
+              >
+                <s-checkbox
+                  id={`checkbox-${option.id}`}
+                  label={option.label}
+                  name="options"
+                  value={option.id}
+                  checked={selectedOptions.some((i) => i.id === option.id)}
+                />
+              </s-stack>
+            ))}
+
+            {filteredOptions.length === 0 && (
+              <s-text color="subdued">No matches</s-text>
             )}
-          </InlineStack>
-
-          {multiple && (
-            <>
-              <div style={{ color: 'GrayText' }}>
-                {`${selectedOptions.length} ${
-                  selectedOptions.length === 1
-                    ? content.resourceName.singular
-                    : content.resourceName.plural
-                } selected`}
-                {content.helpText && <> {content.helpText}</>}
-              </div>
-              {tagsMarkup}
-            </>
-          )}
-        </BlockStack>
-
-      }
-    >
-    {optionsMarkup ? (
-        <Listbox onSelect={updateSelection}>{optionsMarkup}</Listbox>
-      ) : null}
-    </Combobox>
-  )
+          </div>
+        </s-box>
+      </s-popover>
+    </s-box>
+  );
 }
 
 export default CustomComboBox;

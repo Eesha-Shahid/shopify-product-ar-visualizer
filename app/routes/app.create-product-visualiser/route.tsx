@@ -1,58 +1,22 @@
 import { useState, useCallback, useEffect } from "react";
-
 import {
   useNavigation,
   useNavigate,
-  useSubmit,
-  useLoaderData,
-  Form as RemixForm,
-  useActionData,
   useRouteLoaderData,
-} from "@remix-run/react";
-
+  redirect,
+  useSubmit,
+  useActionData,
+} from "react-router";
 import {
-  Divider,
-  BlockStack,
-  FormLayout,
-  Page,
-  Layout,
-  PageActions,
-  Banner,
-} from "@shopify/polaris";
-
-import {
-  AcceptedFileType,
   ImperialUnit,
   MetricUnit,
   StatusType,
   ToneValue,
+  ButtonVariant,
+  IconType,
 } from "app/constants/enums";
-
-import {
-  CustomTextfield,
-  ThumbnailPreview,
-  VariantPreview,
-  MeasurementUnits,
-  StatusPreview,
-  ConnectedProducts,
-  AccessRestricted,
-  VariantsList,
-} from "app/components";
-
-import {
-  redirect,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
-} from "@remix-run/node";
-
-import {
-  capitalize,
-  prepareFailedResponse,
-  prepareSuccessResponse,
-  resolveAll,
-  validateProductVisualiser,
-} from "app/utils";
-
+import { PageLayout, ProductVisualiserForm } from "app/components";
+import { capitalize, prepareFailedResponse, resolveAll } from "app/utils";
 import { createProductVisualiser, getProductList } from "app/api";
 
 // Types
@@ -61,35 +25,26 @@ import type {
   ActionFunctionArgs,
   LoaderFunction,
   LoaderFunctionArgs,
-} from "@remix-run/node";
+} from "react-router";
 import type {
   IRootData,
   IProductVisualiser,
   IVariant,
   CustomFile,
 } from "app/models";
-import type { Product } from "app/components/product-visualiser/ConnectedProducts";
-import type { VariantError } from "app/components/variant/VariantsList";
-import type { ResponsePayload } from 'app/utils';
 import { authenticate } from "app/shopify.server";
-
-interface FormState
-  extends Omit<IProductVisualiser, "id" | "connectedProducts" | "shop"> {
-  connectedProducts: { id: string; title?: string; thumbnail?: string }[];
-}
+import { ProductVisualiserSchema } from "app/definitions/validators/product-visualiser";
+import {
+  ProductVisualiserFormState,
+  ProductVisualiserState,
+} from "app/components/product-visualiser/types";
 
 export const action: ActionFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   try {
-    const { session } = await authenticate.admin(request);
-    const uploadHandler = unstable_createMemoryUploadHandler({
-      maxPartSize: 20 * 1024 * 1024,
-    });
-    const formData = await unstable_parseMultipartFormData(
-      request,
-      uploadHandler,
-    );
+    const { session, admin } = await authenticate.admin(request);
+    const formData = await request.formData();
     const formState = Object.fromEntries(formData);
 
     const {
@@ -133,9 +88,9 @@ export const action: ActionFunction = async ({
       connectedProducts: JSON.parse(connectedProducts as string) as string[],
     };
     const [response] = await resolveAll([
-      createProductVisualiser(request, parsedVisualiser)
-    ])
-    if (response.error) throw new Error(response.error)
+      createProductVisualiser(admin, parsedVisualiser),
+    ]);
+    if (response.error) throw new Error(response.error);
 
     return redirect("/app/product-visualisers");
   } catch (error) {
@@ -147,11 +102,9 @@ export const loader: LoaderFunction = async ({
   request,
 }: ActionFunctionArgs) => {
   try {
-    const [products] = await resolveAll([getProductList(request)]);
-    return prepareSuccessResponse(
-      { products: products.data },
-      "Create Product Visualiser Data Fetched Successfully",
-    );
+    const { admin } = await authenticate.admin(request);
+    const [products] = await resolveAll([getProductList(admin)]);
+    return { products: products.data };
   } catch (error) {
     return prepareFailedResponse(
       error,
@@ -160,32 +113,19 @@ export const loader: LoaderFunction = async ({
   }
 };
 
-const CreateVisualiser = () => {
-  const navigation = useNavigation();
+export default function CreateProductVisualiser() {
   const navigate = useNavigate();
+  const navigation = useNavigation();
   const submit = useSubmit();
   const isSubmitting = navigation.state === "submitting";
+  const actionData = useActionData();
   const { currentPlan } = useRouteLoaderData("routes/app") as IRootData;
-  const { data, error, message } = useLoaderData<ResponsePayload<{ products: Product[] }>>();
-  const { products } = data;
-  const actionData = useActionData<ResponsePayload<null>>();
-
-  const [queryValue, setQueryValue] = useState<string | undefined>(undefined);
-  const [bannerState, setBannerState] = useState<{
-    content: string | null;
-    visibile: boolean;
-  }>({
-    content: null,
-    visibile: false,
-  });
 
   useEffect(() => {
-    if (error && message) {
-      shopify.toast.show(message);
-    }
-  }, [error, message])
+    console.log({ state: navigation.state })
+  }, [navigation.state])
 
-  const [formState, setFormState] = useState<FormState>({
+  const [formState, setFormState] = useState<ProductVisualiserFormState>({
     name: "",
     metricUnit: MetricUnit.Milimeter,
     imperialUnit: ImperialUnit.Inches,
@@ -193,22 +133,23 @@ const CreateVisualiser = () => {
     variants: [
       {
         index: 1,
+        iconType: IconType.UploadImage,
         id: 1,
         name: "",
         glbFile: {
           id: null,
           url: null,
-        } as Omit<CustomFile, "id">,
+        },
         usdzFile: {
           id: null,
           url: null,
-        } as Omit<CustomFile, "id">,
+        },
         iconColour: "#ffffff",
         iconFile: {
           id: null,
           url: null,
-        } as Omit<CustomFile, "id">,
-      } as IVariant & { index: number },
+        },
+      } as IVariant & { index: number; iconType: IconType },
     ],
     thumbnailFile: {
       id: null,
@@ -217,51 +158,49 @@ const CreateVisualiser = () => {
     connectedProducts: [],
   });
 
-  const [errorState, setErrorState] = useState<{
-    name: string | null;
-    variants: VariantError | null;
-    thumbnailFile: string | null;
-  }>({
-    name: null,
-    variants: null,
-    thumbnailFile: null,
+  const [state, setState] = useState<ProductVisualiserState>({
+    initialData: formState,
+    validation: null,
+    modalVisibility: false,
+    bannerState: {
+      content: null,
+      visible: false,
+    },
+    isDirty: false,
+    leaveDirty: false,
   });
 
   const handleChange = useCallback(
-    <K extends keyof FormState>(
-      value: FormState[K] | ((prevValue: FormState[K]) => FormState[K]),
-      fieldName: K,
-    ) => {
-      setFormState((prev) => ({
-        ...prev,
-        [fieldName]:
-          typeof value === "function"
-            ? (value as (prevValue: FormState[K]) => FormState[K])(
-                prev[fieldName],
-              )
-            : value,
-      }));
+    (value: unknown, fieldName: keyof ProductVisualiserState | string) => {
+      if (fieldName.includes(".")) {
+        const [parent, child] = fieldName.split(".") as [
+          keyof ProductVisualiserState,
+          string,
+        ];
+        setState((prev) => ({
+          ...prev,
+          [parent]: {
+            ...(prev[parent] as any),
+            [child]: value,
+          },
+        }));
+      } else {
+        setState((prev) => ({ ...prev, [fieldName]: value }));
+      }
     },
     [],
   );
 
-  const handleErrorChange = (value: unknown, fieldName: string) => {
-    setErrorState((prev) => ({ ...prev, [fieldName]: value }));
-  };
-
-  const handleSubmit = (status: StatusType) => {
-    const { valid, key, field, index, error } = validateProductVisualiser(
-      formState as IProductVisualiser,
-    );
-    if (!valid && key) {
-      const errorPayload = key === "variants" ? { field, error, index } : error;
-      handleErrorChange(errorPayload, key);
-      setTimeout(() => handleErrorChange(undefined, key), 3000);
+  const handleSubmit = () => {
+    const validation = ProductVisualiserSchema.safeParse(formState);
+    if (!validation.success) {
+      handleChange(validation, "validation");
       return;
     }
 
     const {
       name,
+      status,
       metricUnit,
       imperialUnit,
       thumbnailFile,
@@ -273,7 +212,7 @@ const CreateVisualiser = () => {
     formData.append("name", name);
 
     if (thumbnailFile) {
-      formData.append("thumbnailId", thumbnailFile.id);
+      formData.append("thumbnailId", thumbnailFile.id as string);
       if (thumbnailFile.url instanceof File) {
         formData.append("thumbnailUrl", thumbnailFile.url);
       } else if (typeof thumbnailFile.url === "string") {
@@ -306,176 +245,94 @@ const CreateVisualiser = () => {
     formData.append("status", status);
     formData.append(
       "connectedProducts",
-      JSON.stringify(connectedProducts.map(({ id }) => id)),
+      JSON.stringify(
+        connectedProducts.map((productID) => productID.toString()),
+      ),
     );
+
     submit(formData, { method: "post", encType: "multipart/form-data" });
   };
 
   useEffect(() => {
     if (actionData?.error) {
-      setBannerState({ content: actionData.error, visibile: true });
+      handleChange(
+        {
+          content: actionData.error as string,
+          visible: true,
+        },
+        "bannerState",
+      );
 
       const timeout = setTimeout(() => {
-        setBannerState({ content: null, visibile: false });
+        handleChange(
+          {
+            content: actionData.error as string,
+            visible: true,
+          },
+          "bannerState",
+        );
       }, 3000);
 
       return () => clearTimeout(timeout);
     }
   }, [actionData]);
 
-  const sectionOneMarkup = () => (
-    <BlockStack gap={"1000"}>
-      <CustomTextfield
-        label="Name"
-        currentValue={formState.name}
-        onChange={(value) => handleChange(value, "name")}
-        error={errorState.name ?? undefined}
-        insideCard
-      />
-      <VariantsList
-        variants={formState.variants}
-        setVariants={(updater) => {
-          handleChange(
-            typeof updater === "function"
-              ? updater(formState?.variants ?? [])
-              : updater,
-            "variants",
-          );
-        }}
-        error={errorState.variants ?? undefined}
-      />
-      <MeasurementUnits
-        value={{
-          metric: formState?.metricUnit as string,
-          imperial: formState?.imperialUnit as string,
-        }}
-        onChange={{
-          metric: (value) => handleChange(value as MetricUnit, "metricUnit"),
-          imperial: (value) =>
-            handleChange(value as ImperialUnit, "imperialUnit"),
-        }}
-      />
-      <ConnectedProducts
-        products={products}
-        connectedProducts={formState.connectedProducts}
-        isSubmitting={isSubmitting}
-        onSave={(items) => {
-          handleChange(items, "connectedProducts");
-        }}
-        onRemove={(id) =>
-          handleChange(
-            formState.connectedProducts.filter((product) => product.id !== id),
-            "connectedProducts",
-          )
-        }
-        queryValue={queryValue}
-        onQueryChange={(val) => setQueryValue(val)}
-      />
-    </BlockStack>
-  );
-
-  const sectionTwoMarkup = () => (
-    <BlockStack gap={"1000"}>
-      <StatusPreview
-        options={Object.values(StatusType).filter(
-          (status) => status !== StatusType.Disabled,
-        )}
-        currentValue={formState.status}
-        onChange={(value) => handleChange(value as StatusType, "status")}
-      />
-      <ThumbnailPreview
-        acceptedTypes={[AcceptedFileType.JPEG, AcceptedFileType.PNG]}
-        onChange={(files: any) =>
-          handleChange(
-            { id: null, url: files } as unknown as CustomFile,
-            "thumbnailFile",
-          )
-        }
-        error={errorState.thumbnailFile ?? undefined}
-      />
-      <VariantPreview
-        variants={formState.variants}
-        currentUnit={{
-          metric: formState.metricUnit,
-          imperial: formState.imperialUnit,
-        }}
-      />
-    </BlockStack>
-  );
-
   const actions = {
-    back: {
-      content: "Back to Visualisers",
-      url: "/app/product-visualisers",
-    },
     primary: {
       content: "Save",
       accessibilityLabel: "Save action label",
-      onAction: () => handleSubmit(formState.status),
+      onClick: () => handleSubmit(),
       loading: isSubmitting,
     },
     secondary: {
-      header: [
-        {
-          content: "Discard",
-          accessibilityLabel: "Discard action label",
-          onAction: () => navigate("/app/product-visualisers"),
-          loading: isSubmitting,
-        },
-      ],
-      footer: [
-        {
-          content: "Archive Product Visualizer",
-          accessibilityLabel: "Archive action label",
-          onAction: () => handleSubmit(StatusType.Archived),
-          loading: isSubmitting,
-        },
-      ],
+      content: "Discard",
+      accessibilityLabel: "Discard action label",
+      commandFor: "unsaved-modal",
+      command: "--show" as "--show",
     },
   };
 
-  const renderForm = () => {
-    return (
-      <RemixForm method="post">
-        <FormLayout>
-          {bannerState.visibile && (
-            <Banner
-              title="Error"
-              onDismiss={() =>
-                setBannerState({ content: null, visibile: false })
-              }
-              tone={ToneValue.Critical}
-            >
-              <p>{bannerState.content}</p>
-            </Banner>
-          )}
-          <Layout>
-            <Layout.Section>{sectionOneMarkup()}</Layout.Section>
-            <Layout.Section variant="oneThird">
-              {sectionTwoMarkup()}
-            </Layout.Section>
-          </Layout>
-          <PageActions
-            primaryAction={actions.primary}
-            secondaryActions={actions.secondary.footer}
-          />
-        </FormLayout>
-      </RemixForm>
-    );
-  };
+  const renderModal = () => (
+    <s-modal id="unsaved-modal" heading="Unsaved Changes">
+      <s-text>
+        You have unsaved changes. If you leave now, your changes will be lost.
+        Are you sure you want to continue without saving?
+      </s-text>
+      <s-button
+        slot="secondary-actions"
+        commandFor="unsaved-modal"
+        command="--hide"
+      >
+        Cancel
+      </s-button>
+      <s-button
+        slot="primary-action"
+        variant={ButtonVariant.Primary}
+        tone={ToneValue.Critical}
+        commandFor="unsaved-modal"
+        command="--hide"
+        onClick={() => navigate("/app/product-visualisers")}
+      >
+        Leave
+      </s-button>
+    </s-modal>
+  );
 
   return (
-    <Page
-      fullWidth
-      title="Create New Visualiser"
-      backAction={actions.back}
+    <PageLayout
+      title="3D & AR Product Visualisers"
       {...(currentPlan && { primaryAction: actions.primary })}
-      {...(currentPlan && { secondaryActions: actions.secondary.header })}
+      {...(currentPlan && { secondaryAction: actions.secondary })}
     >
-      <Divider />
-      {currentPlan ? renderForm() : <AccessRestricted />}
-    </Page>
+      <s-divider />
+      <ProductVisualiserForm
+        data={formState}
+        setData={setFormState}
+        validation={state.validation}
+        bannerState={state.bannerState}
+        setBannerState={(value) => handleChange(value, "bannerState")}
+      />
+      {renderModal()}
+    </PageLayout>
   );
-};
-
-export default CreateVisualiser;
+}

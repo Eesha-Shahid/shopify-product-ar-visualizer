@@ -1,5 +1,5 @@
 import { prepareFailedResponse, prepareSuccessResponse } from 'app/utils';
-import db from 'app/utils/db.server'
+import db from 'app/db.server'
 
 const deleteVariants = async(visualiserID: number): Promise<Response> => {
   try {

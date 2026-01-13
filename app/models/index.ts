@@ -5,7 +5,7 @@ import type {
   MetricUnit, 
   PlanType, 
   StatusType, 
-  ToneValue 
+  ToneValue , 
 } from "app/constants/enums";
 
 export interface IRootData {
@@ -22,7 +22,7 @@ export type Color = {
 }
 
 export type CustomFile = {
-  id: string;
+  id: string | null;
   url: File | string | null;
 }
 
@@ -44,7 +44,7 @@ export interface IProductVisualiser {
   variants: IVariant[];
   metricUnit: MetricUnit;
   imperialUnit: ImperialUnit;
-  connectedProducts: { id: string }[];
+  connectedProducts: string[];
   status: StatusType;
   thumbnailFile: CustomFile | null;
 }
@@ -79,4 +79,24 @@ export interface BasicForm {
 export interface ConfiguratorFormType extends BasicForm {}
 export interface NewModelFormType extends BasicForm {
   products: Product[];
+}
+
+export interface IProduct {
+  id: number;
+  title: string;
+  url: string | null;
+}
+
+export interface IProductVariant {
+  id: string;
+  displayName: string;
+  media: {
+    nodes: {
+      preview: {
+        image: {
+          url: string
+        }
+      }
+    }[]
+  }
 }

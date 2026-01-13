@@ -1,4 +1,4 @@
-import { redirect } from "@remix-run/node";
+import { redirect } from "react-router";
 import { resourceTypeMap, mimeTypesMap, contentTypeMap } from "app/constants";
 import { FileUploadStatus, type FileUploadType } from "app/constants/enums";
 import {
@@ -9,7 +9,7 @@ import {
 import { FILE_CREATE, FILE_DELETE, STAGED_UPLOADS_CREATE } from "./mutation";
 import { GET_FILE } from "./query";
 import { HttpError } from "app/utils/error";
-import { AdminApiContextWithoutRest } from "node_modules/@shopify/shopify-app-remix/dist/ts/server/clients";
+import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 
 const stagedUploadsCreate = async(
   admin: any,
@@ -198,7 +198,7 @@ const fileStatusPoll = async (
 };
 
 const uploadToStorage = async (
-  admin: AdminApiContextWithoutRest,
+  admin: AdminApiContext,
   file: File | null,
   alt: string,
   uploadType: FileUploadType,
@@ -273,7 +273,7 @@ const uploadToStorage = async (
 };
 
 const deleteFromStorage = async (
-  admin: AdminApiContextWithoutRest,
+  admin: AdminApiContext,
   files: string[],
 ): Promise<Response> => {
   try {

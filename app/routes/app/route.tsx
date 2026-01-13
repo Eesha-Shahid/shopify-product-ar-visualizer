@@ -1,49 +1,80 @@
-import { Link, Outlet, useLoaderData, useRouteError } from "@remix-run/react";
-import { boundary } from "@shopify/shopify-app-remix/server";
-import { AppProvider } from "@shopify/shopify-app-remix/react";
-import { NavMenu } from "@shopify/app-bridge-react";
-import { authenticate } from "../../shopify.server";
+import {
+  HeadersFunction,
+  LoaderFunctionArgs,
+  Outlet,
+  useLoaderData,
+  useNavigation,
+  useRouteError,
+} from "react-router";
+import { boundary } from "@shopify/shopify-app-react-router/server";
+import { AppProvider } from "@shopify/shopify-app-react-router/react";
+import { authenticate } from "app/shopify.server";
 import { getGeneralSettings } from "app/api";
-import { CustomNavbar } from "app/components";
-import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 
 // Types
-import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { resolveAll } from "app/utils";
-
-export const links = () => [{ rel: "stylesheet", href: polarisStyles }];
+import { SegmentedControl } from "app/components";
+import { SEGMENT_OPTIONS } from "app/constants";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
   const { appSubscriptions, hasActivePayment } = await billing.check();
 
-  const [ response ] = await resolveAll([ getGeneralSettings(session.shop) ])
-  return Response.json({ 
-    apiKey: process.env.SHOPIFY_API_KEY || "", 
+  const [response] = await resolveAll([getGeneralSettings(session.shop)]);
+  return {
+    apiKey: process.env.SHOPIFY_API_KEY || "",
     hasActivePayment,
     currentPlan: appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
-    generalSettings: response.data
-  });
+    generalSettings: response.data,
+  };
 };
 
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
+  const navigation = useNavigation();
+  
+  const skipLoadingRoutes = [
+    "/app/product-visualiser/",
+    "/app/collection-visualiser/",
+    "/app/create-product-visualiser",
+    "/app/create-collection-visualiser",
+  ];
+
+  const isLoading =
+    navigation.state !== "idle" &&
+    navigation.formAction === undefined && 
+    !skipLoadingRoutes.some((path) =>
+      navigation.location?.pathname.startsWith(path),
+    );
 
   return (
-    <AppProvider isEmbeddedApp apiKey={apiKey}>
-      <CustomNavbar />
-      <NavMenu>
-        <Link to="/app/product-visualisers" rel="home">
-          Product Visualisers
-        </Link>
-
-        <Link to="/app/product-visualisers">Product Visualisers</Link>
-        <Link to="/app/collection-visualisers">Collection Visualisers</Link>
-        <Link to="/app/create-3d-models">Create 3D Models</Link>
-        <Link to="/app/plans">Plans</Link>
-        <Link to="/app/settings">Settings</Link>
-      </NavMenu>
-      <Outlet />
+    <AppProvider embedded apiKey={apiKey}>
+      <SegmentedControl options={SEGMENT_OPTIONS} />
+      <s-app-nav>
+        <s-link href="/app/product-visualisers">Product Visualisers</s-link>
+        <s-link href="/app/collection-visualisers">
+          Collection Visualisers
+        </s-link>
+        <s-link href="/app/create-3d-models">Create 3D Models</s-link>
+        <s-link href="/app/plans">Plans</s-link>
+        <s-link href="/app/settings">Settings</s-link>
+      </s-app-nav>
+      {isLoading ? (
+        <s-page>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              height: "80vh",
+            }}
+          >
+            <s-spinner accessibilityLabel="Loading" size="large-100" />
+          </div>
+        </s-page>
+      ) : (
+        <Outlet />
+      )}
     </AppProvider>
   );
 }

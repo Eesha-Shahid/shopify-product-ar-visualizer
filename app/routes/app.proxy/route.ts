@@ -9,7 +9,7 @@ import { authenticate } from "app/shopify.server";
 import { prepareFailedResponse } from "app/utils";
 
 // Types
-import type { LoaderFunction, LoaderFunctionArgs } from "@remix-run/node";
+import { LoaderFunction, LoaderFunctionArgs } from "react-router";
 
 export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) => {
   const { session, storefront } = await authenticate.public.appProxy(request);

@@ -1,48 +1,54 @@
 import { MetricUnit, ImperialUnit, ToneValue } from "app/constants/enums";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { BlockStack, Box, Button, Card, Divider, Icon, InlineStack, Spinner, Text } from "@shopify/polaris";
-import { CustomEmptyState, CustomModal, CustomSpinner, InlineBanner } from "app/components";
-import { InfoIcon } from '@shopify/polaris-icons';
+import { CustomEmptyState, CustomSpinner, InlineBanner } from "app/components";
 import type { Unit } from "app/constants/enums";
-import './style.css'
-import '../../../styles/common.css';
+import "./style.css";
+import "../../../styles/common.css";
 
 type ModalViewerProps = {
-  title: string
+  title: string;
   source: string | null;
   showDimensions?: boolean;
   currentUnit: {
     metric: MetricUnit;
     imperial: ImperialUnit;
     decimal?: 0 | 1 | 2 | 3;
-  }
-}
+  };
+};
 
 type ModelState = {
-  dimensionHover: boolean,
-  dimensionVisible: boolean,
-  infoHover: boolean,
-  infoVisible: boolean,
-  selectedUnit: Unit,
+  dimensionHover: boolean;
+  dimensionVisible: boolean;
+  infoHover: boolean;
+  infoVisible: boolean;
+  selectedUnit: Unit;
   loading: boolean;
-}
+};
 
-const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: ModalViewerProps) => {
+const ModelViewer = ({
+  title,
+  source,
+  showDimensions = false,
+  currentUnit,
+}: ModalViewerProps) => {
   const modelViewerRef = useRef<any>(null);
   const hoverTimeout = useRef<NodeJS.Timeout | null>(null);
-  const prevUnits = useRef({ metric: currentUnit.metric, imperial: currentUnit.imperial });
+  const prevUnits = useRef({
+    metric: currentUnit.metric,
+    imperial: currentUnit.imperial,
+  });
   const [state, setState] = useState<ModelState>({
     dimensionHover: false,
     dimensionVisible: showDimensions,
     infoHover: false,
     infoVisible: false,
     selectedUnit: currentUnit.metric,
-    loading: true
+    loading: true,
   });
 
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof ModelState) => {
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         [fieldName]:
           typeof value === "function"
@@ -50,7 +56,7 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
             : value,
       }));
     },
-    []
+    [],
   );
 
   useEffect(() => {
@@ -84,13 +90,17 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
     const prevMetric = prevUnits.current.metric;
     const prevImperial = prevUnits.current.imperial;
 
-    const isMetricSelected = Object.values(MetricUnit).includes(state.selectedUnit as MetricUnit);
-    const isImperialSelected = Object.values(ImperialUnit).includes(state.selectedUnit as ImperialUnit);
+    const isMetricSelected = Object.values(MetricUnit).includes(
+      state.selectedUnit as MetricUnit,
+    );
+    const isImperialSelected = Object.values(ImperialUnit).includes(
+      state.selectedUnit as ImperialUnit,
+    );
 
     if (isMetricSelected && currentUnit.metric !== prevMetric) {
-      handleChange(currentUnit.metric, 'selectedUnit');
+      handleChange(currentUnit.metric, "selectedUnit");
     } else if (isImperialSelected && currentUnit.imperial !== prevImperial) {
-      handleChange(currentUnit.imperial, 'selectedUnit');
+      handleChange(currentUnit.imperial, "selectedUnit");
     }
 
     prevUnits.current = {
@@ -114,12 +124,14 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
           const feet = sizeInMeters * 3.28084;
           const wholeFeet = Math.floor(feet);
           const inches = (feet - wholeFeet) * 12;
-          return inches >= 0.5 ? `${wholeFeet}' ${inches.toFixed(1)}"` : `${wholeFeet}'`;
+          return inches >= 0.5
+            ? `${wholeFeet}' ${inches.toFixed(1)}"`
+            : `${wholeFeet}'`;
         default:
           return `${(sizeInMeters * 100).toFixed(0)} cm`;
       }
     },
-    [state.selectedUnit]
+    [state.selectedUnit],
   );
 
   useEffect(() => {
@@ -133,7 +145,12 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
       const y2 = size.y / 2;
       const z2 = size.z / 2;
 
-      const update = (name: string, pos: string, labelSlot?: string, dimension?: number) => {
+      const update = (
+        name: string,
+        pos: string,
+        labelSlot?: string,
+        dimension?: number,
+      ) => {
         modelViewer.updateHotspot({ name, position: pos });
         if (labelSlot && typeof dimension === "number") {
           const el = modelViewer.querySelector(`button[slot="${labelSlot}"]`);
@@ -141,28 +158,76 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
         }
       };
 
-      update('hotspot-dot+X-Y+Z', `${center.x + x2} ${center.y - y2} ${center.z + z2}`);
-      update('hotspot-dim+X-Y', `${center.x + x2 * 1.2} ${center.y - y2 * 1.1} ${center.z}`, 'hotspot-dim+X-Y', size.z);
+      update(
+        "hotspot-dot+X-Y+Z",
+        `${center.x + x2} ${center.y - y2} ${center.z + z2}`,
+      );
+      update(
+        "hotspot-dim+X-Y",
+        `${center.x + x2 * 1.2} ${center.y - y2 * 1.1} ${center.z}`,
+        "hotspot-dim+X-Y",
+        size.z,
+      );
 
-      update('hotspot-dot+X-Y-Z', `${center.x + x2} ${center.y - y2} ${center.z - z2}`);
-      update('hotspot-dim+X-Z', `${center.x + x2 * 1.2} ${center.y} ${center.z - z2 * 1.2}`, 'hotspot-dim+X-Z', size.y);
+      update(
+        "hotspot-dot+X-Y-Z",
+        `${center.x + x2} ${center.y - y2} ${center.z - z2}`,
+      );
+      update(
+        "hotspot-dim+X-Z",
+        `${center.x + x2 * 1.2} ${center.y} ${center.z - z2 * 1.2}`,
+        "hotspot-dim+X-Z",
+        size.y,
+      );
 
-      update('hotspot-dot+X+Y-Z', `${center.x + x2} ${center.y + y2} ${center.z - z2}`);
-      update('hotspot-dim+Y-Z', `${center.x} ${center.y + y2 * 1.1} ${center.z - z2 * 1.1}`, 'hotspot-dim+Y-Z', size.x);
+      update(
+        "hotspot-dot+X+Y-Z",
+        `${center.x + x2} ${center.y + y2} ${center.z - z2}`,
+      );
+      update(
+        "hotspot-dim+Y-Z",
+        `${center.x} ${center.y + y2 * 1.1} ${center.z - z2 * 1.1}`,
+        "hotspot-dim+Y-Z",
+        size.x,
+      );
 
-      update('hotspot-dot-X+Y-Z', `${center.x - x2} ${center.y + y2} ${center.z - z2}`);
-      update('hotspot-dim-X-Z', `${center.x - x2 * 1.2} ${center.y} ${center.z - z2 * 1.2}`, 'hotspot-dim-X-Z', size.y);
+      update(
+        "hotspot-dot-X+Y-Z",
+        `${center.x - x2} ${center.y + y2} ${center.z - z2}`,
+      );
+      update(
+        "hotspot-dim-X-Z",
+        `${center.x - x2 * 1.2} ${center.y} ${center.z - z2 * 1.2}`,
+        "hotspot-dim-X-Z",
+        size.y,
+      );
 
-      update('hotspot-dot-X-Y-Z', `${center.x - x2} ${center.y - y2} ${center.z - z2}`);
-      update('hotspot-dim-X-Y', `${center.x - x2 * 1.2} ${center.y - y2 * 1.1} ${center.z}`, 'hotspot-dim-X-Y', size.z);
+      update(
+        "hotspot-dot-X-Y-Z",
+        `${center.x - x2} ${center.y - y2} ${center.z - z2}`,
+      );
+      update(
+        "hotspot-dim-X-Y",
+        `${center.x - x2 * 1.2} ${center.y - y2 * 1.1} ${center.z}`,
+        "hotspot-dim-X-Y",
+        size.z,
+      );
 
-      update('hotspot-dot-X-Y+Z', `${center.x - x2} ${center.y - y2} ${center.z + z2}`);
+      update(
+        "hotspot-dot-X-Y+Z",
+        `${center.x - x2} ${center.y - y2} ${center.z + z2}`,
+      );
 
       renderSVG();
     };
 
     const renderSVG = () => {
-      const drawLine = (line: SVGLineElement, from: any, to: any, label?: any) => {
+      const drawLine = (
+        line: SVGLineElement,
+        from: any,
+        to: any,
+        label?: any,
+      ) => {
         if (from && to) {
           line.setAttribute("x1", from.canvasPosition.x);
           line.setAttribute("y1", from.canvasPosition.y);
@@ -174,17 +239,46 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
 
       const lines = modelViewer.querySelectorAll("line");
       if (lines.length >= 5) {
-        drawLine(lines[0], modelViewer.queryHotspot("hotspot-dot+X-Y+Z"), modelViewer.queryHotspot("hotspot-dot+X-Y-Z"), modelViewer.queryHotspot("hotspot-dim+X-Y"));
-        drawLine(lines[1], modelViewer.queryHotspot("hotspot-dot+X-Y-Z"), modelViewer.queryHotspot("hotspot-dot+X+Y-Z"), modelViewer.queryHotspot("hotspot-dim+X-Z"));
-        drawLine(lines[2], modelViewer.queryHotspot("hotspot-dot+X+Y-Z"), modelViewer.queryHotspot("hotspot-dot-X+Y-Z"));
-        drawLine(lines[3], modelViewer.queryHotspot("hotspot-dot-X+Y-Z"), modelViewer.queryHotspot("hotspot-dot-X-Y-Z"), modelViewer.queryHotspot("hotspot-dim-X-Z"));
-        drawLine(lines[4], modelViewer.queryHotspot("hotspot-dot-X-Y-Z"), modelViewer.queryHotspot("hotspot-dot-X-Y+Z"), modelViewer.queryHotspot("hotspot-dim-X-Y"));
+        drawLine(
+          lines[0],
+          modelViewer.queryHotspot("hotspot-dot+X-Y+Z"),
+          modelViewer.queryHotspot("hotspot-dot+X-Y-Z"),
+          modelViewer.queryHotspot("hotspot-dim+X-Y"),
+        );
+        drawLine(
+          lines[1],
+          modelViewer.queryHotspot("hotspot-dot+X-Y-Z"),
+          modelViewer.queryHotspot("hotspot-dot+X+Y-Z"),
+          modelViewer.queryHotspot("hotspot-dim+X-Z"),
+        );
+        drawLine(
+          lines[2],
+          modelViewer.queryHotspot("hotspot-dot+X+Y-Z"),
+          modelViewer.queryHotspot("hotspot-dot-X+Y-Z"),
+        );
+        drawLine(
+          lines[3],
+          modelViewer.queryHotspot("hotspot-dot-X+Y-Z"),
+          modelViewer.queryHotspot("hotspot-dot-X-Y-Z"),
+          modelViewer.queryHotspot("hotspot-dim-X-Z"),
+        );
+        drawLine(
+          lines[4],
+          modelViewer.queryHotspot("hotspot-dot-X-Y-Z"),
+          modelViewer.queryHotspot("hotspot-dot-X-Y+Z"),
+          modelViewer.queryHotspot("hotspot-dim-X-Y"),
+        );
       }
     };
 
     const toggleVisibility = () => {
-      const elements = [...modelViewer.querySelectorAll("button"), modelViewer.querySelector("#dimLines")];
-      elements.forEach((el) => el?.classList.toggle("hide", !state.dimensionVisible));
+      const elements = [
+        ...modelViewer.querySelectorAll("button"),
+        modelViewer.querySelector("#dimLines"),
+      ];
+      elements.forEach((el) =>
+        el?.classList.toggle("hide", !state.dimensionVisible),
+      );
     };
 
     modelViewer.addEventListener("load", setupDimensions);
@@ -217,36 +311,37 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
           zIndex: 20,
         }}
       >
-        <BlockStack gap="400" align="center">
-          <InlineStack align="center" blockAlign="center">
-            <div style={{ flex: 1 }} /> {/* Spacer left */}
-            <Text as="h2" variant="headingMd">
-              How to Use?
-            </Text>
-            <div
-              style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}
-            >
-              <Button
-                variant="monochromePlain"
+        <s-stack gap="small" alignItems="center">
+          <s-grid gridTemplateColumns="1fr auto 1fr" alignItems="center">
+            {/* Left column (empty) */}
+            <div />
+
+            {/* Center title */}
+            <div style={{ textAlign: "center" }}>
+              <s-heading>How to Use?</s-heading>
+            </div>
+
+            {/* Right column with button */}
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <s-button
+                variant="tertiary"
                 onClick={() => handleChange(false, "infoVisible")}
               >
                 ✕
-              </Button>
+              </s-button>
             </div>
-          </InlineStack>
+          </s-grid>
 
-          <Divider />
+          <s-divider />
 
           {/* Section 1 */}
-          <BlockStack gap="200">
-            <Text as="h3" variant="headingSm" alignment="center">
-              Object Manipulation
-            </Text>
+          <s-stack gap="small">
+            <s-heading>Object Manipulation</s-heading>
             <InlineBanner tone={ToneValue.Info}>
-              <Text as="p" variant="bodyMd">
+              <s-paragraph>
                 <strong>Slide:</strong> Tap and hold the object, then slide your
                 finger across the screen.
-              </Text>
+              </s-paragraph>
             </InlineBanner>
             <img
               className="img-centered"
@@ -254,20 +349,18 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
               alt="tap-hold-finger"
               style={{ width: "60%", margin: "0 auto", display: "block" }}
             />
-          </BlockStack>
+          </s-stack>
 
-          <Divider />
+          <s-divider />
 
           {/* Section 2 */}
-          <BlockStack gap="200">
-            <Text as="h3" variant="headingSm" alignment="center">
-              Object Rotation
-            </Text>
+          <s-stack gap="small">
+            <s-heading>Object Rotation</s-heading>
             <InlineBanner tone={ToneValue.Info}>
-              <Text as="p" variant="bodyMd">
-                <strong>Rotate:</strong> While one finger is tapped on the object,
-                use two fingers to rotate it.
-              </Text>
+              <s-paragraph>
+                <strong>Rotate:</strong> While one finger is tapped on the
+                object, use two fingers to rotate it.
+              </s-paragraph>
             </InlineBanner>
             <img
               className="img-centered"
@@ -275,32 +368,30 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
               alt="tap-rotate-finger"
               style={{ width: "60%", margin: "0 auto", display: "block" }}
             />
-          </BlockStack>
+          </s-stack>
 
-          <Divider />
+          <s-divider />
 
           {/* Section 3 */}
-          <BlockStack gap="200">
-            <Text as="h3" variant="headingMd" alignment="center">
-              Side Note
-            </Text>
-            <Text as="p" variant="bodyMd">
-              <strong>(a) Optimal Lighting:</strong> Ensure adequate lighting for
-              best results.
-            </Text>
-            <Text as="p" variant="bodyMd">
+          <s-stack gap="small">
+            <s-heading>Side Note</s-heading>
+            <s-paragraph>
+              <strong>(a) Optimal Lighting:</strong> Ensure adequate lighting
+              for best results.
+            </s-paragraph>
+            <s-paragraph>
               <strong>(b) Changing Elevation:</strong> When moving the object
               between surfaces, keep moving your phone until the height is
               detected.
-            </Text>
-          </BlockStack>
-        </BlockStack>
+            </s-paragraph>
+          </s-stack>
+        </s-stack>
       </div>
     );
   };
 
   const renderModalViewer = () => {
-    return(
+    return (
       <model-viewer
         ref={modelViewerRef}
         src={source as string}
@@ -322,20 +413,81 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
         }}
       >
         {/* Hotspot dots (hidden) */}
-        <button slot="hotspot-dot+X-Y+Z" className="dot" data-position="1 -1 1" data-normal="1 0 0"></button>
-        <button slot="hotspot-dim+X-Y" className="dim" data-position="1 -1 0" data-normal="1 0 0"></button>
-        <button slot="hotspot-dot+X-Y-Z" className="dot" data-position="1 -1 -1" data-normal="1 0 0"></button>
-        <button slot="hotspot-dim+X-Z" className="dim" data-position="1 0 -1" data-normal="1 0 0"></button>
-        <button slot="hotspot-dot+X+Y-Z" className="dot" data-position="1 1 -1" data-normal="0 1 0"></button>
-        <button slot="hotspot-dim+Y-Z" className="dim" data-position="0 -1 -1" data-normal="0 1 0"></button>
-        <button slot="hotspot-dot-X+Y-Z" className="dot" data-position="-1 1 -1" data-normal="0 1 0"></button>
-        <button slot="hotspot-dim-X-Z" className="dim" data-position="-1 0 -1" data-normal="-1 0 0"></button>
-        <button slot="hotspot-dot-X-Y-Z" className="dot" data-position="-1 -1 -1" data-normal="-1 0 0"></button>
-        <button slot="hotspot-dim-X-Y" className="dim" data-position="-1 -1 0" data-normal="-1 0 0"></button>
-        <button slot="hotspot-dot-X-Y+Z" className="dot" data-position="-1 -1 1" data-normal="-1 0 0"></button>
-        
+        <button
+          slot="hotspot-dot+X-Y+Z"
+          className="dot"
+          data-position="1 -1 1"
+          data-normal="1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dim+X-Y"
+          className="dim"
+          data-position="1 -1 0"
+          data-normal="1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dot+X-Y-Z"
+          className="dot"
+          data-position="1 -1 -1"
+          data-normal="1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dim+X-Z"
+          className="dim"
+          data-position="1 0 -1"
+          data-normal="1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dot+X+Y-Z"
+          className="dot"
+          data-position="1 1 -1"
+          data-normal="0 1 0"
+        ></button>
+        <button
+          slot="hotspot-dim+Y-Z"
+          className="dim"
+          data-position="0 -1 -1"
+          data-normal="0 1 0"
+        ></button>
+        <button
+          slot="hotspot-dot-X+Y-Z"
+          className="dot"
+          data-position="-1 1 -1"
+          data-normal="0 1 0"
+        ></button>
+        <button
+          slot="hotspot-dim-X-Z"
+          className="dim"
+          data-position="-1 0 -1"
+          data-normal="-1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dot-X-Y-Z"
+          className="dot"
+          data-position="-1 -1 -1"
+          data-normal="-1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dim-X-Y"
+          className="dim"
+          data-position="-1 -1 0"
+          data-normal="-1 0 0"
+        ></button>
+        <button
+          slot="hotspot-dot-X-Y+Z"
+          className="dot"
+          data-position="-1 -1 1"
+          data-normal="-1 0 0"
+        ></button>
+
         {/* SVG for dimension lines */}
-        <svg id="dimLines" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="dimensionLineContainer">
+        <svg
+          id="dimLines"
+          width="100%"
+          height="100%"
+          xmlns="http://www.w3.org/2000/svg"
+          className="dimensionLineContainer"
+        >
           <line className="dimensionLine"></line>
           <line className="dimensionLine"></line>
           <line className="dimensionLine"></line>
@@ -344,54 +496,54 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
         </svg>
         <div slot="progress-bar" style={{ display: "none" }}></div>
       </model-viewer>
-    )
-  }
+    );
+  };
 
   const renderControlButtons = () => {
     return (
-      <div 
+      <div
         className="absolute flex-col"
-        style={{ 
-          top: "12px", 
-          right: "12px", 
-          zIndex: 10, 
+        style={{
+          top: "12px",
+          right: "12px",
+          zIndex: 10,
           gap: "8px",
-        }}>
-        
+        }}
+      >
         {/* Info Button */}
         {buttons.info}
-        
+
         {/* Dimensions Button + Dropdown */}
         <div
           className="inline-container"
           onMouseEnter={() => {
             if (hoverTimeout.current) clearTimeout(hoverTimeout.current);
-            handleChange(true, 'dimensionHover');
+            handleChange(true, "dimensionHover");
           }}
           onMouseLeave={() => {
             hoverTimeout.current = setTimeout(() => {
-              handleChange(false, 'dimensionHover');
+              handleChange(false, "dimensionHover");
             }, 150);
           }}
         >
           {/* Dimensions icon button */}
           {buttons.dimension}
-          
+
           {/* Show dropdown only when hovering */}
           {state.dimensionHover && buttons.dropdown}
         </div>
       </div>
-    )
-  }
+    );
+  };
 
   const buttons = {
     info: (
       <div className="inline-container">
         <button
           className="centered-container font-md pointer"
-          onClick={() => handleChange(true, 'infoVisible')}
-          onMouseEnter={() => handleChange(true, 'infoHover')}
-          onMouseLeave={() => handleChange(false, 'infoHover')}
+          onClick={() => handleChange(true, "infoVisible")}
+          onMouseEnter={() => handleChange(true, "infoHover")}
+          onMouseLeave={() => handleChange(false, "infoHover")}
           style={{
             width: "40px",
             height: "40px",
@@ -400,12 +552,12 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
             background: "rgba(255, 255, 255, 0.9)",
             boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
             color: "#666",
-            transition: "all 0.2s ease"
+            transition: "all 0.2s ease",
           }}
         >
-          <Icon source={InfoIcon} tone="base" />
+          <s-icon type="info" color="subdued" />
         </button>
-        
+
         {/* Hover tooltip for info button */}
         {state.infoHover && (
           <div
@@ -429,9 +581,11 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
     dimension: (
       <button
         className="dimension centered-container font-md pointer"
-        onClick={() => handleChange((v: boolean) => !v, 'dimensionVisible')}
+        onClick={() => handleChange((v: boolean) => !v, "dimensionVisible")}
         style={{
-          background: state.dimensionVisible ? "rgba(26, 35, 39, 0.9)" : "rgba(255, 255, 255, 0.9)",
+          background: state.dimensionVisible
+            ? "rgba(26, 35, 39, 0.9)"
+            : "rgba(255, 255, 255, 0.9)",
         }}
       >
         📏
@@ -442,13 +596,14 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
         <div
           className="pointer"
           onClick={() => {
-            handleChange(currentUnit.metric, 'selectedUnit');
-            handleChange(false, 'dimensionHover');
+            handleChange(currentUnit.metric, "selectedUnit");
+            handleChange(false, "dimensionHover");
           }}
           style={{
             padding: "8px 12px",
             borderBottom: "1px solid #eee",
-            background: state.selectedUnit === currentUnit.metric ? "#f0f8ff" : "white",
+            background:
+              state.selectedUnit === currentUnit.metric ? "#f0f8ff" : "white",
           }}
         >
           {currentUnit.metric}
@@ -456,46 +611,55 @@ const ModelViewer = ({ title, source, showDimensions = false, currentUnit }: Mod
         <div
           className="pointer"
           onClick={() => {
-            handleChange(currentUnit.imperial, 'selectedUnit');
-            handleChange(false, 'dimensionHover');
+            handleChange(currentUnit.imperial, "selectedUnit");
+            handleChange(false, "dimensionHover");
           }}
           style={{
             padding: "8px 12px",
-            background: state.selectedUnit === currentUnit.imperial ? "#f0f8ff" : "white",
+            background:
+              state.selectedUnit === currentUnit.imperial ? "#f0f8ff" : "white",
           }}
         >
           {currentUnit.imperial}
         </div>
       </span>
-    )
-  }
+    ),
+  };
 
   if (!source) {
-    return (
-      <CustomEmptyState title="No 3D model available!"/>
-    )
+    return <CustomEmptyState title="No 3D model available!" />;
   }
 
   return (
     <>
-      <div className="flex-col" style={{ alignItems: "center", padding: "1rem" }}>
-        <div style={{ position: "relative", height: "400px", width: "100%", maxWidth: "600px" }}>
+      <div
+        className="flex-col"
+        style={{ alignItems: "center", padding: "1rem" }}
+      >
+        <div
+          style={{
+            position: "relative",
+            height: "410px",
+            width: "100%",
+            maxWidth: "600px",
+          }}
+        >
           {state.infoVisible && renderInfoModal()}
           <div
-              style={{
-                background: state.infoVisible ? "rgba(0,0,0,0.5)" : "transparent",
-                borderRadius: "0.5rem",
-                height: "100%",
-              }}
-            >
-            <CustomSpinner loading={state.loading}/>
+            style={{
+              background: state.infoVisible ? "rgba(0,0,0,0.5)" : "transparent",
+              borderRadius: "0.5rem",
+              height: "100%",
+            }}
+          >
+            {/* <CustomSpinner loading={state.loading}/> */}
             {renderControlButtons()}
             {renderModalViewer()}
           </div>
         </div>
       </div>
     </>
-  )
-}
+  );
+};
 
 export default ModelViewer;

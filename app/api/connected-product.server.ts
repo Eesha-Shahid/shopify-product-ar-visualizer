@@ -1,28 +1,53 @@
-import db from 'app/utils/db.server'
-import { authenticate } from 'app/shopify.server';
+import db from 'app/db.server'
 import { prepareFailedResponse, prepareSuccessResponse, resolveAll } from 'app/utils';
 import { ConnectedProduct } from '@prisma/client';
-import { GET_PRODUCTS } from './shopify/query';
-import type { Product } from '@shopify/app-bridge-react';
+import { GET_PRODUCTS_LIST } from './shopify/query';
 import { HttpError } from 'app/utils/error';
+import { IProduct, IProductVariant } from 'app/models';
+import { AdminApiContext } from '@shopify/shopify-app-react-router/server';
 
-const getProductList = async(request: Request, visualiserID?: number): Promise<Response> => {
-  const { admin } = await authenticate.admin(request);
-
+const getProductList = async(admin: AdminApiContext, visualiserID?: number): Promise<Response> => {
   try {
-    const [connectedProducts, productsData] = await resolveAll([
-      getOtherConnectedProducts(visualiserID),
-      admin.graphql(GET_PRODUCTS, { variables: { first: 250 } }),
-    ]);
+    let hasNextPage = true;
+    let endCursor: string | null = null;
+    const allProducts: any[] = [];
+
+    while (hasNextPage) {
+      const [response] = await resolveAll([
+        admin.graphql(GET_PRODUCTS_LIST, { variables: { first: 250, after: endCursor } }),
+      ]);
+      if (response.error) throw new Error(response.error);
+
+      const { nodes, pageInfo } = response.data.products;
+      allProducts.push(...nodes.map((node: any) => node));
+
+      hasNextPage = pageInfo.hasNextPage;
+      endCursor = pageInfo.endCursor;
+    }
   
-    let products = productsData.data.products.nodes
-      .map((product: any) => ({
-        ...product,
-        thumbnail: product.featuredMedia?.preview?.image?.url,
-      }));
+    let products = allProducts.flatMap(
+      (product: { 
+        title: string, 
+        featuredMedia: { preview: { image: { url: string } } },
+        onlineStorePreviewUrl: string,
+        variants: { nodes: IProductVariant[] },
+        vendor: string
+      }) =>
+        (product.variants?.nodes ?? []).map((variant: IProductVariant) => ({
+          ...variant,
+          title: variant.displayName,
+          id: Number(String(variant.id).split("/").pop()),
+          url: variant.media?.nodes?.[0]?.preview.image?.url ?? product.featuredMedia?.preview?.image?.url,
+          onlineStorePreviewUrl: product.onlineStorePreviewUrl,
+          vendor: product.vendor
+        }))
+    );
   
     if (visualiserID) {
-      products = products.filter((product: Product) =>
+      const [connectedProducts] = await resolveAll([
+        getOtherConnectedProducts(visualiserID),
+      ]);
+      products = products.filter((product: IProduct) =>
         !connectedProducts.data.some((connectedProduct: ConnectedProduct) => String(connectedProduct.id) === String(product.id))
       );
     }

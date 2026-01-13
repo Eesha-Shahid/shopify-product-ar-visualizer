@@ -1,25 +1,14 @@
-import { ExceptionList, Icon, InlineStack, Text } from "@shopify/polaris";
-import { AlertCircleIcon } from "@shopify/polaris-icons";
 import { ToneValue } from "app/constants/enums";
+import { CustomInlineErrorProps } from "./types";
 
-
-interface CustomInlineErrorProps {
-  error?: string | null;
-}
-
-const CustomInlineError = ({ error, ...props }: CustomInlineErrorProps) => {
+const CustomInlineError = ({ error }: CustomInlineErrorProps) => {
   if (!error) return null;
   return (
-    <ExceptionList
-      items={[
-        {
-          icon: AlertCircleIcon,
-          status: ToneValue.Critical,
-          title: error,
-        },
-      ]}
-    />
-  )
-}
+    <div style={{ display: 'flex', gap: '2px' }}>
+      <s-icon tone={ToneValue.Critical} type="alert-circle"></s-icon>
+      <s-text tone={ToneValue.Critical}>{error}</s-text>
+    </div>
+  );
+};
 
 export default CustomInlineError;

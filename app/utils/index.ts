@@ -1,13 +1,11 @@
 import { planDetails, tableLabels } from "app/constants";
 import { AcceptedFileType, FilterKeys } from "app/constants/enums";
 import type { PlanType } from "app/constants/enums";
-import type { 
-  IProductVisualiser, 
-  IVariant, 
-  ConfiguratorFormType, 
+import type {
   NewModelFormType, 
   CustomFile
 } from "app/models";
+import z, { ZodSafeParseResult } from "zod";
 
 export type ResponsePayload<T> = {
   data: T;
@@ -61,109 +59,6 @@ export const capitalize = (s: string) =>
 export const getToneForLabel = (label: string): string => {
   const found = Object.values(tableLabels).find(option => option.label === label);
   return found?.tone ?? 'info';
-};
-
-export const validateVisualiserField = (key: keyof IProductVisualiser, value: any): { valid?: boolean, key?: keyof IProductVisualiser, error?: string, index?: number, field?: string } => {
-  switch (key) {
-    case 'name':
-      if (typeof value === 'string' && value.trim() !== '') {
-        return {
-          valid: true,
-        }
-      }
-      return {
-        key: 'name',
-        error: 'Name is required!'
-      }
-    case 'variants':
-      if (!Array.isArray(value) || value.length === 0) {
-        return {
-          key: 'variants',
-          error: 'At least one variant is required!'
-        };
-      }
-
-      let errorString: string | null = null;
-      let keyString: keyof IProductVisualiser | null = null;
-      let index: number | null = null;
-      let fieldString: string | null = null;
-
-      for (let i = 0; i < value.length; i++) {
-        const variant: IVariant = value[i];
-        if (!variant.name || variant.name.trim() === '') {
-          keyString = 'variants';
-          errorString = `Name is required!`;
-          index = variant.id
-          fieldString = 'name'
-          break;
-        }
-        if (!variant.glbFile?.url) {
-          keyString = 'variants';
-          errorString = `Glb file is required!`;
-          index = variant.id
-          fieldString = 'glbFile'
-          break;
-        }
-      }
-
-      if (errorString && keyString && fieldString) {
-        return {
-          key: keyString,
-          error: errorString,
-          index: index as number,
-          field: fieldString
-        }
-      }
-      
-      return { valid: true };
-    case 'thumbnailFile':
-      if (typeof value.url === 'string' || value.url instanceof File) {
-        return {
-          valid: true
-        }
-      }
-      return {
-        key: 'thumbnailFile',
-        error: 'Thumbnail is required!'
-      }
-    default:
-      return { valid: true }
-  }
-};
-
-export const validateProductVisualiser = (visualiser: IProductVisualiser) => {
-  const keys = Object.keys(visualiser) as (keyof IProductVisualiser)[];
-  for (const singleKey of keys) {
-    const value = visualiser[singleKey];
-    const { valid, key, index, field, error } = validateVisualiserField(singleKey, value);
-    if (!valid) {
-      return { valid: false, key, field, index, error };
-    }
-  }
-  return { valid: true }
-};
-
-export const validateConfigForm = (form: ConfiguratorFormType) => {
-  for (const field of Object.keys(form) as (keyof ConfiguratorFormType)[]) {
-    const value = form[field];
-    if (!value || (typeof value === "string" && value.trim() === "")) {
-      return {
-        valid: false,
-        key: field,
-        error: `${capitalize(field.replace(/([A-Z])/g, ' $1').toLowerCase())} is required!`
-      };
-    }
-    if (field === "email") {
-      if (!isValidEmail(value)) {
-        return {
-          valid: false,
-          key: field,
-          error: "Invalid email format."
-        };
-      }
-    }
-  }
-  return { valid: true };
 };
 
 export const validateNewModelForm = (form: NewModelFormType) => {
@@ -246,3 +141,52 @@ export function getFileUrl(file: CustomFile | File | null | undefined): string |
     ? window.URL.createObjectURL(url)
     : (url as string);
 }
+
+export const updateState = <T extends object>(
+  prevState: T,
+  fieldName: string,
+  value: unknown,
+): T => {
+  if (fieldName.includes(".")) {
+    const [parent, child] = fieldName.split(".") as [keyof T, string];
+    return {
+      ...prevState,
+      [parent]: {
+        ...(prevState[parent] as any),
+        [child]: value,
+      },
+    };
+  } else {
+    return {
+      ...prevState,
+      [fieldName]: value,
+    } as T;
+  }
+};
+
+export type ErrorPayload = {
+  key: string;
+  error: string;
+  field?: string;
+  index?: number;
+};
+
+export const parseError = <T>(
+  validation: ZodSafeParseResult<z.infer<T>>,
+): ErrorPayload => {
+  const issue = validation?.error?.issues[0];
+  if (!issue) return { key: "", error: "" };
+
+  const error = issue.message;
+  const key = issue.path[0].toString();
+
+  let field: string | undefined;
+  let index: number | undefined;
+
+  if (issue.path[0] === "variants" && typeof issue.path[1] === "number") {
+    index = issue.path[1] as number;
+    field = issue.path[2] as string;
+  }
+
+  return { key, error, field, index };
+};

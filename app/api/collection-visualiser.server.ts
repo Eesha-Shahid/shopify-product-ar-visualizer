@@ -1,7 +1,7 @@
-import { redirect } from "@remix-run/node";
+import { redirect } from "react-router";
 import { prepareFailedResponse, prepareSuccessResponse } from "app/utils";
 import type { ICollectionVisualiser } from "app/models";
-import db from 'app/utils/db.server'
+import db from 'app/db.server'
 import { PageSettings } from "@prisma/client";
 import { HttpError } from "app/utils/error";
 

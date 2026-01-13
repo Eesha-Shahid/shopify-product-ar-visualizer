@@ -1,30 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   useNavigation,
   useNavigate,
   useSubmit,
-  Form as RemixForm,
   useLoaderData,
   redirect,
-} from "@remix-run/react";
-
-import {
-  BlockStack,
-  Divider,
-  FormLayout,
-  Layout,
-  Page,
-  PageActions,
-} from "@shopify/polaris";
-
-import {
-  ConnectedPages,
-  ConnectedVisualisers,
-  CustomTextfield,
-  StatusPreview,
-  VisualiserPreview,
-} from "app/components";
-
+  useActionData,
+} from "react-router";
+import { CollectionVisualiserForm, PageLayout } from "app/components";
 import {
   createCollectionVisualier,
   getProductVisualisers,
@@ -32,13 +15,9 @@ import {
   updateConnectedPages,
 } from "app/api";
 
-import {
-  prepareFailedResponse,
-  prepareSuccessResponse,
-  resolveAll,
-} from "app/utils";
-
-import { StatusType } from "app/constants/enums";
+import { prepareFailedResponse, resolveAll } from "app/utils";
+import { StatusType, ButtonVariant, ToneValue } from "app/constants/enums";
+import { CollectionVisualiserSchema } from "app/definitions/validators/collection-visualiser";
 
 // Types
 import type { IProductVisualiser } from "app/models";
@@ -47,29 +26,29 @@ import type {
   ActionFunctionArgs,
   LoaderFunction,
   LoaderFunctionArgs,
-} from "@remix-run/node";
-import type { PageItem } from "app/components/collection-visualiser/connectedPages";
-import type { ResponsePayload } from "app/utils";
+} from "react-router";
+import type {
+  PageItem,
+  CollectionVisualiserFormState,
+  CollectionVisualiserState,
+} from "app/components/collection-visualiser/types";
 import { authenticate } from "app/shopify.server";
 
 export const loader: LoaderFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   try {
-    const { session } = await authenticate.admin(request);
+    const { session, admin } = await authenticate.admin(request);
     const [visualisersResponse, pagesResponse] = await resolveAll([
       getProductVisualisers(session.shop),
-      getAllPages(request, session.shop),
+      getAllPages(admin, session.shop),
     ]);
     if (visualisersResponse.error) throw new Error(visualisersResponse.error);
     if (pagesResponse.error) throw new Error(pagesResponse.error);
-    return prepareSuccessResponse(
-      {
-        productVisualisers: visualisersResponse.data,
-        pages: pagesResponse.data,
-      },
-      "Fetched Create Collection Visualiser Data Successfully",
-    );
+    return {
+      productVisualisers: visualisersResponse.data,
+      pages: pagesResponse.data,
+    };
   } catch (error) {
     return prepareFailedResponse(
       error,
@@ -95,16 +74,15 @@ export const action: ActionFunction = async ({
       ),
     ]);
     if (visualiserResponse.error) throw new Error(visualiserResponse.error);
-    const selectedItemsRaw = formData.selectedItems;
-    const selectedItems = selectedItemsRaw
-      ? (JSON.parse(selectedItemsRaw as string) as PageItem[])
+    const connectedPages = formData.connectedPages
+      ? (JSON.parse(formData.connectedPages as string) as PageItem[])
       : [];
     const [updateResponse] = await resolveAll([
       updateConnectedPages(
         session.shop,
         visualiserResponse.data.id,
-        selectedItems,
-      )
+        connectedPages,
+      ),
     ]);
     if (updateResponse.error) throw new Error(updateResponse.error);
     return redirect("/app/collection-visualisers");
@@ -116,193 +94,170 @@ export const action: ActionFunction = async ({
   }
 };
 
-const CreateCollectionVisualiser = () => {
-  const { data } = useLoaderData<
-    ResponsePayload<{
-      productVisualisers: IProductVisualiser[];
-      pages: PageItem[];
-    }>
-  >();
-
-  const { productVisualisers, pages } = data;
-
-  const navigation = useNavigation();
+export default function CreateCollectionVisualiser() {
   const navigate = useNavigate();
+  const navigation = useNavigation();
   const submit = useSubmit();
   const isSubmitting = navigation.state === "submitting";
+  const actionData = useActionData();
+  const { productVisualisers, pages } = useLoaderData<{
+    productVisualisers: IProductVisualiser[];
+    pages: PageItem[];
+  }>();
 
-  const [state, setState] = useState<{
-    name: string;
-    status: StatusType;
-    connectedVisualisers: { id: number }[];
-    connectedItems: PageItem[];
-    queryValue: string | undefined;
-    error?: string;
-  }>({
+  const [formState, setFormState] = useState<CollectionVisualiserFormState>({
     name: "",
     status: StatusType.Active,
+    visualisers:
+      productVisualisers.map((visualiser) => ({
+        ...visualiser,
+        title: visualiser.name,
+        url: visualiser.thumbnailFile?.url as string,
+      })) ?? [],
     connectedVisualisers: [],
-    connectedItems: [],
-    queryValue: undefined,
-    error: undefined,
+    pages:
+      pages.map((page) => ({
+        ...page,
+        status: page.type,
+      })) ?? [],
+    connectedPages: [],
   });
 
-  const handleChange = useCallback((value: unknown, fieldName: string) => {
-    setState((prev) => ({ ...prev, [fieldName]: value }));
-  }, []);
-
-  const handleSubmit = useCallback(
-    (status: StatusType) => {
-      const { name, connectedVisualisers, connectedItems } = state;
-      const formData = new FormData();
-      formData.append("name", name);
-
-      if (state.name.trim() === "") {
-        handleChange("Name is required!", "error");
-      }
-
-      formData.append("status", status);
-      formData.append(
-        "connectedVisualisers",
-        JSON.stringify(connectedVisualisers.map(({ id }) => id)),
-      );
-      formData.append("selectedItems", JSON.stringify(connectedItems));
-      submit(formData, { method: "post" });
+  const [state, setState] = useState<CollectionVisualiserState>({
+    initialData: formState,
+    validation: null,
+    modalVisibility: false,
+    bannerState: {
+      content: null,
+      visible: false,
     },
-    [state, handleChange, submit],
+    isDirty: false,
+    leaveDirty: false,
+  });
+
+  const handleChange = useCallback(
+    (value: unknown, fieldName: keyof CollectionVisualiserState | string) => {
+      if (fieldName.includes(".")) {
+        const [parent, child] = fieldName.split(".") as [
+          keyof CollectionVisualiserState,
+          string,
+        ];
+        setState((prev) => ({
+          ...prev,
+          [parent]: {
+            ...(prev[parent] as any),
+            [child]: value,
+          },
+        }));
+      } else {
+        setState((prev) => ({ ...prev, [fieldName]: value }));
+      }
+    },
+    [],
+  );
+
+  const handleSubmit = () => {
+    const validation = CollectionVisualiserSchema.safeParse(formState);
+    if (!validation.success) {
+      handleChange(validation, "validation");
+      return;
+    }
+
+    const { name, status, connectedPages, connectedVisualisers } = formState;
+    const formData = new FormData();
+    formData.append("name", name);
+    formData.append("status", status);
+    formData.append(
+      "connectedPages",
+      JSON.stringify(pages.filter((page) => connectedPages.includes(page.id))),
+    );
+    formData.append(
+      "connectedVisualisers",
+      JSON.stringify(connectedVisualisers),
+    );
+    submit(formData, { method: "post", encType: "multipart/form-data" });
+  };
+
+  useEffect(() => {
+    if (actionData?.error) {
+      handleChange(
+        {
+          content: actionData.error as string,
+          visible: true,
+        },
+        "bannerState",
+      );
+
+      const timeout = setTimeout(() => {
+        handleChange(
+          {
+            content: actionData.error as string,
+            visible: true,
+          },
+          "bannerState",
+        );
+      }, 3000);
+
+      return () => clearTimeout(timeout);
+    }
+  }, [actionData]);
+
+  const renderModal = () => (
+    <s-modal id="unsaved-modal" heading="Unsaved Changes">
+      <s-text>
+        You have unsaved changes. If you leave now, your changes will be lost.
+        Are you sure you want to continue without saving?
+      </s-text>
+      <s-button
+        slot="secondary-actions"
+        commandFor="unsaved-modal"
+        command="--hide"
+      >
+        Cancel
+      </s-button>
+      <s-button
+        slot="primary-action"
+        variant={ButtonVariant.Primary}
+        tone={ToneValue.Critical}
+        commandFor="unsaved-modal"
+        command="--hide"
+        onClick={() => navigate("/app/collection-visualisers")}
+      >
+        Leave
+      </s-button>
+    </s-modal>
   );
 
   const actions = {
-    back: {
-      content: "Back to Visualisers",
-      url: "/app/collection-visualisers",
-    },
     primary: {
       content: "Save",
       accessibilityLabel: "Save action label",
-      onAction: () => handleSubmit(state.status),
+      onClick: handleSubmit,
       loading: isSubmitting,
     },
     secondary: {
-      header: [
-        {
-          content: "Discard",
-          accessibilityLabel: "Discard action label",
-          onAction: () => navigate("/app/product-visualisers"),
-          loading: isSubmitting,
-        },
-      ],
-      footer: [
-        {
-          content: "Archive Product Visualizer",
-          accessibilityLabel: "Archive action label",
-          onAction: () => handleSubmit(StatusType.Archived),
-          loading: isSubmitting,
-        },
-      ],
+      content: "Discard",
+      accessibilityLabel: "Discard action label",
+      commandFor: "unsaved-modal",
+      command: "--show" as "--show",
     },
   };
 
-  const sectionOneMarkup = () => (
-    <BlockStack gap={"1000"}>
-      <CustomTextfield
-        label="Name"
-        currentValue={state.name}
-        onChange={(value) => handleChange(value, "name")}
-        error={state.error ?? undefined}
-        insideCard
-      />
-      <ConnectedVisualisers
-        visualisers={productVisualisers as IProductVisualiser[]}
-        connectedVisualisers={
-          state.connectedVisualisers as IProductVisualiser[]
-        }
-        isSubmitting={isSubmitting}
-        onSave={(items) => {
-          handleChange(items, "connectedVisualisers");
-        }}
-        onRemove={(id) =>
-          handleChange(
-            state.connectedVisualisers.filter(
-              (visualiser) => visualiser.id !== Number(id),
-            ),
-            "connectedVisualisers",
-          )
-        }
-      />
-      <ConnectedPages
-        pages={pages}
-        connectedPages={state.connectedItems}
-        isSubmitting={false}
-        query={{
-          value: state.queryValue,
-          onChange: (value) => handleChange(value, "queryValue"),
-        }}
-        action={{
-          onRemove: (id) =>
-            handleChange(
-              state.connectedItems.filter((item) => item.id !== id),
-              "connectedItems",
-            ),
-          onSave: (items) =>
-            handleChange(items as PageItem[], "connectedItems"),
-        }}
-      />
-    </BlockStack>
-  );
-
-  const sectionTwoMarkup = () => (
-    <BlockStack gap={"1000"}>
-      <StatusPreview
-        options={Object.values(StatusType).filter(
-          (status) => status !== StatusType.Disabled,
-        )}
-        currentValue={state.status}
-        onChange={(value) => handleChange(value, "status")}
-      />
-      <VisualiserPreview
-        visualisers={
-          Array.isArray(state.connectedVisualisers) &&
-          state.connectedVisualisers.length > 0
-            ? state.connectedVisualisers
-                .map((connected) =>
-                  productVisualisers.find((vis) => vis.id === connected.id),
-                )
-                .filter(
-                  (vis): vis is IProductVisualiser =>
-                    vis !== undefined && vis.status === StatusType.Active,
-                )
-            : []
-        }
-      />
-    </BlockStack>
-  );
-
   return (
-    <Page
-      fullWidth
-      title="Create New Visualiser"
-      backAction={actions.back}
+    <PageLayout
+      title="3D & AR Collection Visualisers"
       primaryAction={actions.primary}
-      secondaryActions={actions.secondary.header}
+      secondaryAction={actions.secondary}
     >
-      <Divider />
-      <RemixForm method="post">
-        <FormLayout>
-          <Layout>
-            <Layout.Section>{sectionOneMarkup()}</Layout.Section>
-            <Layout.Section variant="oneThird">
-              {sectionTwoMarkup()}
-            </Layout.Section>
-          </Layout>
-          <PageActions
-            primaryAction={actions.primary}
-            secondaryActions={actions.secondary.footer}
-          />
-        </FormLayout>
-      </RemixForm>
-    </Page>
+      <s-divider/>
+      <CollectionVisualiserForm
+        data={formState}
+        setData={setFormState}
+        validation={state.validation}
+        bannerState={state.bannerState}
+        setBannerState={(value) => handleChange(value, "bannerState")}
+      />
+      {renderModal()}
+    </PageLayout>
   );
-};
-
-export default CreateCollectionVisualiser;
+}

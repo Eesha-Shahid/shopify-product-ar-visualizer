@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { TitleBar } from "@shopify/app-bridge-react";
-import { AcceptedFileType, StatusType, ToneValue } from "app/constants/enums";
+import { Product } from "@shopify/app-bridge-react";
+import {
+  StatusType,
+  ToneValue,
+  ButtonVariant,
+  IconType,
+  ImperialUnit,
+  MetricUnit,
+} from "app/constants/enums";
 import { HttpError } from "app/utils/error";
 import { authenticate } from "app/shopify.server";
 import {
@@ -8,63 +15,31 @@ import {
   useNavigate,
   useNavigation,
   useSubmit,
-} from "@remix-run/react";
-import {
-  BlockStack,
-  Divider,
-  FormLayout,
-  Layout,
-  Page,
-  PageActions,
-} from "@shopify/polaris";
-
-
-import {
+  useActionData,
   redirect,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
-} from "@remix-run/node";
-
-import {
-  CustomTextfield,
-  MeasurementUnits,
-  StatusPreview,
-  ThumbnailPreview,
-  VariantPreview,
-  VariantsList,
-  ConnectedProducts,
-  CustomModal,
-} from "app/components";
-
+} from "react-router";
 import {
   deleteProductVisualiser,
   getConnectedProducts,
   getProductList,
   getProductVisualiserByID,
-  deleteConnectedProduct,
   updateConnectedProducts,
   updateProductVisualiser,
 } from "app/api";
-
-import {
-  capitalize,
-  getFileUrl,
-  prepareFailedResponse,
-  prepareSuccessResponse,
-  resolveAll,
-  validateProductVisualiser,
-} from "app/utils";
+import { PageLayout, ProductVisualiserForm } from "app/components";
+import { capitalize, prepareFailedResponse, resolveAll } from "app/utils";
 
 // Types
-import type { ActionFunction, LoaderFunction } from "@remix-run/node";
-import type { ImperialUnit, MetricUnit } from "app/constants/enums";
-import type { Product } from "app/components/product-visualiser/ConnectedProducts";
-import type { IVariant, IProductVisualiser, CustomFile } from "app/models";
-import type { VariantError } from "app/components/variant/VariantsList";
-import type { ResponsePayload } from 'app/utils';
+import type { ActionFunction, LoaderFunction } from "react-router";
+import { ProductVisualiserSchema } from "app/definitions/validators/product-visualiser";
+import { IVariant, IProductVisualiser, CustomFile } from "app/models";
+import {
+  ProductVisualiserFormState,
+  ProductVisualiserState,
+} from "app/components/product-visualiser/types";
 
 export const loader: LoaderFunction = async ({ request, params }) => {
-  const { session } = await authenticate.admin(request);
+  const { session, admin } = await authenticate.admin(request);
   const { id } = params;
   const numericId = Number(id);
 
@@ -76,17 +51,14 @@ export const loader: LoaderFunction = async ({ request, params }) => {
     const [productVisualiser, connectedProducts, products] = await resolveAll([
       getProductVisualiserByID(session.shop, numericId),
       getConnectedProducts(numericId),
-      getProductList(request, numericId),
+      getProductList(admin, numericId),
     ]);
 
-    return prepareSuccessResponse(
-      {
-        productVisualiser: productVisualiser.data,
-        connectedProducts: connectedProducts.data,
-        products: products.data,
-      },
-      "Product Visualiser Data Fetched Successfully",
-    );
+    return {
+      productVisualiser: productVisualiser.data,
+      connectedProducts: connectedProducts.data,
+      products: products.data,
+    };
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
@@ -103,34 +75,19 @@ export const action: ActionFunction = async ({ request, params }) => {
   const { id } = params;
   const numericId = Number(id);
 
-  const uploadHandler = unstable_createMemoryUploadHandler({
-    maxPartSize: 20 * 1024 * 1024,
-  });
-  const formData = await unstable_parseMultipartFormData(
-    request,
-    uploadHandler,
-  );
+  const formData = await request.formData();
   try {
     if (!id) {
       throw new HttpError("Missing Visualiser ID", 400);
     }
 
     switch (formData.get("formAction")) {
-      case "remove-product":
-        return await deleteConnectedProduct(
-          numericId,
-          String(formData.get("productID")),
-        );
-
-      case "connect-products":
-        return await updateConnectedProducts(
-          numericId,
-          JSON.parse(String(formData.get("newConnections"))) as string[],
-          JSON.parse(String(formData.get("removedConnections"))) as string[],
-        );
 
       case "delete-visualiser":
-        await deleteProductVisualiser(admin, session.shop, numericId);
+        const [deleteResponse] = await resolveAll([
+          deleteProductVisualiser(admin, session.shop, numericId),
+        ]);
+        if (deleteResponse.error) throw new Error(deleteResponse.error);
         return redirect("/app/product-visualisers");
 
       default: {
@@ -173,26 +130,40 @@ export const action: ActionFunction = async ({ request, params }) => {
           rawPreviousVariants,
         );
 
-        await updateProductVisualiser(
-          admin,
-          {
-            id: numericId,
-            shop: session.shop,
-            name: formData.get("name") as string,
-            metricUnit: formData.get("metricUnit") as MetricUnit,
-            imperialUnit: formData.get("imperialUnit") as ImperialUnit,
-            status: formData.get("status") as StatusType,
-            variants: updatedVariants,
-            thumbnailFile: {
-              id: formData.get("thumbnailId") as string,
-              url: formData.get("thumbnailUrl") as string,
-            },
-          },
-          {
-            thumbnailId: formData.get("previousThumbnailId") as string,
-            variants: previousVariants,
-          },
+        const [visualiserResponse, connectedProductResponse] = await resolveAll(
+          [
+            updateProductVisualiser(
+              admin,
+              {
+                id: numericId,
+                shop: session.shop,
+                name: formData.get("name") as string,
+                metricUnit: formData.get("metricUnit") as MetricUnit,
+                imperialUnit: formData.get("imperialUnit") as ImperialUnit,
+                status: formData.get("status") as StatusType,
+                variants: updatedVariants,
+                thumbnailFile: {
+                  id: formData.get("thumbnailId") as string,
+                  url: formData.get("thumbnailUrl") as string,
+                },
+              },
+              {
+                thumbnailId: formData.get("previousThumbnailId") as string,
+                variants: previousVariants,
+              },
+            ),
+            updateConnectedProducts(
+              numericId,
+              JSON.parse(String(formData.get("newConnections"))) as string[],
+              JSON.parse(
+                String(formData.get("removedConnections")),
+              ) as string[],
+            ),
+          ],
         );
+        if (visualiserResponse.error) throw new Error(visualiserResponse.error);
+        else if (connectedProductResponse.error)
+          throw new Error(connectedProductResponse.error);
         return redirect("/app/product-visualisers");
       }
     }
@@ -200,15 +171,17 @@ export const action: ActionFunction = async ({ request, params }) => {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
     }
-    switch(formData.get("formAction")) {
-      case "remove-product":
-        return prepareFailedResponse(error, "Failed to Remove Products");
-      case "connect-products": 
-        return prepareFailedResponse(error, "Failed to Connect Products");
+    switch (formData.get("formAction")) {
       case "delete-visualiser":
-        return prepareFailedResponse(error, "Failed to Delete Product Visualiser");
+        return prepareFailedResponse(
+          error,
+          "Failed to Delete Product Visualiser",
+        );
       default:
-        return prepareFailedResponse(error, "Failed to Update Product Visualiser");
+        return prepareFailedResponse(
+          error,
+          "Failed to Update Product Visualiser",
+        );
     }
   }
 };
@@ -218,344 +191,310 @@ export default function ProductVisualiser() {
   const navigation = useNavigation();
   const navigate = useNavigate();
   const isSubmitting = navigation.state === "submitting";
+  const actionData = useActionData();
+  const { productVisualiser, products, connectedProducts } = useLoaderData<{
+    productVisualiser: IProductVisualiser;
+    products: Product[];
+    connectedProducts: { id: string }[];
+  }>();
 
-  const { data } = useLoaderData<
-    ResponsePayload<{
-      productVisualiser: IProductVisualiser;
-      products: Product[];
-      connectedProducts: { id: string }[];
-    }>
-  >();
-  const { productVisualiser, products, connectedProducts } = data;
-  const [queryValue, setQueryValue] = useState<string | undefined>(undefined);
-  const [confirmationModal, setConfirmationModal] = useState<boolean>(false);
-  const [editedData, setEditedData] = useState<IProductVisualiser | null>(null);
-  const [errorState, setErrorState] = useState<{
-    name: string | null;
-    variants: VariantError | null;
-    thumbnail: string | null;
-  }>({
-    name: null,
-    variants: null,
-    thumbnail: null,
+  const [editedData, setEditedData] =
+    useState<ProductVisualiserFormState | null>(
+      productVisualiser
+        ? {
+            ...productVisualiser,
+            connectedProducts: connectedProducts.map((product) => product.id),
+            variants:
+              productVisualiser.variants?.map((variant) => ({
+                ...variant,
+                glbFile: (variant.glbFile as CustomFile) ?? {
+                  id: null,
+                  url: null,
+                },
+                usdzFile: (variant.usdzFile as CustomFile) ?? {
+                  id: null,
+                  url: null,
+                },
+                iconType: (variant.iconFile as CustomFile)
+                  ? IconType.UploadImage
+                  : IconType.SelectColour,
+                iconFile: (variant.iconFile as CustomFile) ?? {
+                  id: null,
+                  url: null,
+                },
+                iconColour: (variant.iconFile as CustomFile)
+                  ? "#FFFFFF"
+                  : variant.iconColour,
+              })) ?? [],
+            thumbnailFile: productVisualiser.thumbnailFile as CustomFile,
+          }
+        : null,
+    );
+
+  const [state, setState] = useState<ProductVisualiserState>({
+    initialData: editedData,
+    validation: null,
+    modalVisibility: false,
+    bannerState: {
+      content: null,
+      visible: false,
+    },
+    isDirty: false,
+    leaveDirty: false,
   });
 
-  useEffect(() => {
-    if (productVisualiser) {
-      setEditedData({
-        ...productVisualiser,
-        variants:
-          productVisualiser.variants?.map((variant) => ({
-            ...variant,
-            glbFile: (variant.glbFile as CustomFile) ?? { id: null, url: null },
-            usdzFile: (variant.usdzFile as CustomFile) ?? {
-              id: null,
-              url: null,
-            },
-            iconFile: (variant.iconFile as CustomFile) ?? {
-              id: null,
-              url: null,
-            },
-          })) ?? [],
-        thumbnailFile: productVisualiser.thumbnailFile as CustomFile,
-      });
-    }
-  }, [productVisualiser]);
-
   const handleChange = useCallback(
-    <K extends keyof IProductVisualiser>(
-      value: IProductVisualiser[K],
-      fieldName: K,
-    ) => {
-      setEditedData((prev) => {
-        if (!prev) return prev;
-        return { ...prev, [fieldName]: value };
-      });
+    (value: unknown, fieldName: keyof ProductVisualiserState | string) => {
+      if (fieldName.includes(".")) {
+        const [parent, child] = fieldName.split(".") as [
+          keyof ProductVisualiserState,
+          string,
+        ];
+        setState((prev) => ({
+          ...prev,
+          [parent]: {
+            ...(prev[parent] as any),
+            [child]: value,
+          },
+        }));
+      } else {
+        setState((prev) => ({ ...prev, [fieldName]: value }));
+      }
     },
     [],
   );
 
-  const handleErrorChange = useCallback((value: unknown, fieldName: string) => {
-    setErrorState((prev) => ({ ...prev, [fieldName]: value }));
-  }, []);
+  const handleSubmit = () => {
+    const validation = ProductVisualiserSchema.safeParse(editedData);
+    if (!validation.success) {
+      handleChange(validation, "validation");
+      return;
+    }
 
-  const handleSubmit = useCallback(
-    (status: StatusType) => {
-      if (!editedData) return;
-      const { valid, key, field, index, error } = validateProductVisualiser(
-        editedData as IProductVisualiser,
-      );
+    if (!editedData) return;
 
-      if (!valid && key) {
-        const errorPayload =
-          key === "variants" ? { field, error, index } : error;
-        handleErrorChange(errorPayload, key);
-        setTimeout(() => handleErrorChange(undefined, key), 3000);
-        return;
+    const {
+      name,
+      status,
+      metricUnit,
+      imperialUnit,
+      thumbnailFile,
+      variants,
+    } = editedData;
+
+    const formData = new FormData();
+    formData.append("name", name);
+    formData.append("metricUnit", metricUnit);
+    formData.append("imperialUnit", imperialUnit);
+    formData.append("status", status);
+    formData.append(
+      "previousThumbnailId",
+      (productVisualiser.thumbnailFile as CustomFile).id as string,
+    );
+
+    if (thumbnailFile) {
+      formData.append("thumbnailId", thumbnailFile.id as string);
+      if (thumbnailFile.url instanceof File) {
+        formData.append("thumbnailUrl", thumbnailFile.url);
+      } else if (typeof thumbnailFile.url === "string") {
+        formData.append("thumbnailUrl", thumbnailFile.url);
+      } else {
+        formData.append("thumbnailUrl", "");
       }
+    }
 
-      const formData = new FormData();
-      const { name, metricUnit, imperialUnit, thumbnailFile, variants } =
-        editedData;
-
-      formData.append("formAction", "update-visualiser");
-      formData.append("name", name);
-      formData.append("metricUnit", metricUnit);
-      formData.append("imperialUnit", imperialUnit);
-      formData.append("status", status);
-      formData.append(
-        "previousThumbnailId",
-        (productVisualiser.thumbnailFile as CustomFile).id,
-      );
-
-      if (thumbnailFile) {
-        formData.append("thumbnailId", thumbnailFile.id);
-        if (thumbnailFile.url instanceof File) {
-          formData.append("thumbnailUrl", thumbnailFile.url);
-        } else if (typeof thumbnailFile.url === "string") {
-          formData.append("thumbnailUrl", thumbnailFile.url);
-        } else {
-          formData.append("thumbnailUrl", "");
+    productVisualiser.variants.forEach((variant, index) => {
+      ["glbFile", "usdzFile", "iconFile"].forEach((fileKey) => {
+        const file = variant[fileKey as keyof IVariant] as CustomFile;
+        const fileId = file ? file.id : null;
+        const fileUrl = file ? file.url : null;
+        if (fileUrl) {
+          formData.append(
+            `previousVariant${capitalize(fileKey)}Ids[${index}]`,
+            fileId as any,
+          );
+          formData.append(
+            `previousVariant${capitalize(fileKey)}Urls[${index}]`,
+            fileUrl as unknown as Blob,
+          );
         }
-      }
-
-      productVisualiser.variants.forEach((variant, index) => {
-        ["glbFile", "usdzFile", "iconFile"].forEach((fileKey) => {
-          const file = variant[fileKey as keyof IVariant] as CustomFile;
-          const fileId = file ? file.id : null;
-          const fileUrl = file ? file.url : null;
-          if (fileUrl) {
-            formData.append(
-              `previousVariant${capitalize(fileKey)}Ids[${index}]`,
-              fileId as any,
-            );
-            formData.append(
-              `previousVariant${capitalize(fileKey)}Urls[${index}]`,
-              fileUrl as unknown as Blob,
-            );
-          }
-        });
       });
+    });
 
-      variants.forEach((variant, index) => {
-        ["glbFile", "usdzFile", "iconFile"].forEach((fileKey) => {
-          const file = variant[fileKey as keyof IVariant] as CustomFile;
-          const fileId = file ? file.id : null;
-          const fileUrl = file ? file.url : null;
-          if (fileUrl) {
-            formData.append(
-              `updatedVariant${capitalize(fileKey)}Ids[${index}]`,
-              fileId as any,
-            );
-            formData.append(
-              `updatedVariant${capitalize(fileKey)}Urls[${index}]`,
-              fileUrl as unknown as Blob,
-            );
-          }
-        });
+    variants.forEach((variant, index) => {
+      ["glbFile", "usdzFile", "iconFile"].forEach((fileKey) => {
+        const file = variant[fileKey as keyof IVariant] as CustomFile;
+        const fileId = file ? file.id : null;
+        const fileUrl = file ? file.url : null;
+        if (fileUrl) {
+          formData.append(
+            `updatedVariant${capitalize(fileKey)}Ids[${index}]`,
+            fileId as any,
+          );
+          formData.append(
+            `updatedVariant${capitalize(fileKey)}Urls[${index}]`,
+            fileUrl as unknown as Blob,
+          );
+        }
       });
+    });
 
-      formData.append(
-        "previousVariants",
-        JSON.stringify(productVisualiser.variants),
-      );
-      formData.append("updatedVariants", JSON.stringify(variants));
+    formData.append(
+      "previousVariants",
+      JSON.stringify(productVisualiser.variants),
+    );
+    formData.append("updatedVariants", JSON.stringify(variants));
 
-      submit(formData, { method: "post", encType: "multipart/form-data" });
-    },
-    [editedData, handleErrorChange, productVisualiser.variants, submit],
-  );
+    formData.append(
+      "newConnections",
+      JSON.stringify(
+        editedData.connectedProducts
+          .map(String)
+          .filter(
+            (id) =>
+              !connectedProducts.some((product) => String(product.id) === id),
+          ),
+      ),
+    );
+    formData.append(
+      "removedConnections",
+      JSON.stringify(
+        connectedProducts
+          .map((product) => String(product.id))
+          .filter(
+            (id) => !editedData.connectedProducts.map(String).includes(id),
+          ),
+      ),
+    );
 
-  const handleConnectProduct = useCallback(
-    (selected: string[]) => {
-      const connected = connectedProducts.map((item) => item.id);
-      const formData = new FormData();
-      formData.append("formAction", "connect-products");
-      formData.append(
-        "newConnections",
-        JSON.stringify(selected.filter((id) => !connected.includes(id))),
-      );
-      formData.append(
-        "removedConnections",
-        JSON.stringify(connected.filter((id) => !selected.includes(id))),
-      );
-      submit(formData, { method: "post", encType: "multipart/form-data" });
-    },
-    [connectedProducts, submit],
-  );
+    submit(formData, { method: "post", encType: "multipart/form-data" });
+  };
 
-  const handleRemoveProduct = useCallback(
-    (id: string) => {
-      const formData = new FormData();
-      formData.append("formAction", "remove-product");
-      formData.append("productID", id);
-      submit(formData, { method: "post", encType: "multipart/form-data" });
-    },
-    [submit],
-  );
-
-  const handleDelete = useCallback(() => {
+  const handleDelete = () => {
     const formData = new FormData();
     formData.append("formAction", "delete-visualiser");
     submit(formData, { method: "post", encType: "multipart/form-data" });
-  }, [submit]);
+  };
 
-  const sectionOneMarkup = () => (
-    <BlockStack gap={"1000"}>
-      <CustomTextfield
-        label="Name"
-        currentValue={editedData?.name as string}
-        onChange={(value) => handleChange(value, "name")}
-        error={errorState.name ?? undefined}
-        insideCard
-      />
-      <VariantsList
-        variants={editedData?.variants ?? []}
-        setVariants={(updater) => {
-          const nextVariants =
-            typeof updater === "function"
-              ? updater(editedData?.variants ?? [])
-              : updater;
-          handleChange(nextVariants, "variants");
-        }}
-        error={errorState.variants ?? undefined}
-      />
-      <MeasurementUnits
-        value={{
-          metric: editedData?.metricUnit as string,
-          imperial: editedData?.imperialUnit as string,
-        }}
-        onChange={{
-          metric: (value) => handleChange(value as MetricUnit, "metricUnit"),
-          imperial: (value) =>
-            handleChange(value as ImperialUnit, "imperialUnit"),
-        }}
-      />
-      <ConnectedProducts
-        products={products}
-        connectedProducts={connectedProducts}
-        onSave={(items) => handleConnectProduct(items.map((item) => item.id))}
-        onRemove={(id) => handleRemoveProduct(id)}
-        isSubmitting={isSubmitting}
-        queryValue={queryValue}
-        onQueryChange={(val) => setQueryValue(val)}
-      />
-    </BlockStack>
+  useEffect(() => {
+    if (actionData?.error) {
+      handleChange(
+        {
+          content: actionData.error as string,
+          visible: true,
+        },
+        "bannerState",
+      );
+
+      const timeout = setTimeout(() => {
+        handleChange(
+          {
+            content: actionData.error as string,
+            visible: true,
+          },
+          "bannerState",
+        );
+      }, 3000);
+
+      return () => clearTimeout(timeout);
+    }
+  }, [actionData]);
+
+  const UnsavedModal = () => (
+    <s-modal id="unsaved-modal" heading="Unsaved Changes">
+      <s-text>
+        You have unsaved changes. If you leave now, your changes will be lost.
+        Are you sure you want to continue without saving?
+      </s-text>
+      <s-button
+        slot="secondary-actions"
+        commandFor="unsaved-modal"
+        command="--hide"
+      >
+        Cancel
+      </s-button>
+      <s-button
+        slot="primary-action"
+        variant={ButtonVariant.Primary}
+        tone={ToneValue.Critical}
+        commandFor="unsaved-modal"
+        command="--hide"
+        onClick={() => navigate("/app/product-visualisers")}
+      >
+        Leave
+      </s-button>
+    </s-modal>
   );
 
-  const sectionTwoMarkup = () => (
-    <BlockStack gap={"1000"}>
-      <StatusPreview
-        options={Object.values(StatusType).filter(
-          (status) => status !== StatusType.Disabled,
-        )}
-        currentValue={editedData?.status as StatusType}
-        onChange={(value) => handleChange(value as StatusType, "status")}
-      />
-      <ThumbnailPreview
-        value={getFileUrl(editedData?.thumbnailFile as CustomFile) as string}
-        acceptedTypes={[AcceptedFileType.JPEG, AcceptedFileType.PNG]}
-        onChange={(files: any) =>
-          handleChange(
-            {
-              id: editedData?.thumbnailFile?.id ?? null,
-              url: files,
-            } as CustomFile,
-            "thumbnailFile",
-          )
-        }
-        error={errorState.thumbnail ?? undefined}
-      />
-      <VariantPreview
-        variants={editedData?.variants ?? []}
-        currentUnit={{
-          metric: editedData?.metricUnit as MetricUnit,
-          imperial: editedData?.imperialUnit as ImperialUnit,
-        }}
-      />
-    </BlockStack>
+  const DeleteModal = () => (
+    <s-modal id="delete-modal" heading={`Delete Product Visualiser`}>
+      <s-text>{`Are you sure you want to delete this visualiser? This action cannot be undone.`}</s-text>
+      <s-button
+        slot="secondary-actions"
+        commandFor="delete-modal"
+        command="--hide"
+      >
+        Close
+      </s-button>
+      <s-button
+        slot="primary-action"
+        variant={ButtonVariant.Primary}
+        tone={ToneValue.Critical}
+        commandFor="delete-modal"
+        command="--hide"
+        onClick={() => handleDelete()}
+      >
+        Delete
+      </s-button>
+    </s-modal>
   );
 
   const actions = {
-    back: {
-      content: "Back to Visualisers",
-      url: "/app/product-visualisers",
-    },
     primary: {
       content: "Save",
       accessibilityLabel: "Save action label",
-      onAction: () => handleSubmit(editedData?.status ?? StatusType.Active),
+      onClick: handleSubmit,
       loading: isSubmitting,
     },
-    secondary: {
-      header: [
-        {
-          content: "Discard",
-          accessibilityLabel: "Discard action label",
-          onAction: () => navigate("/app/product-visualisers"),
-          loading: isSubmitting,
-        },
-      ],
-      footer: [
-        {
-          content: "Archive Product Visualizer",
-          accessibilityLabel: "Archive action label",
-          onAction: () => handleSubmit(StatusType.Archived),
-          loading: isSubmitting,
-        },
-        {
-          content: "Delete Product Visualizer",
-          destructive: true,
-          accessibilityLabel: "Delete action label",
-          onAction: () => setConfirmationModal(true),
-          loading: isSubmitting,
-        },
-      ],
-    },
+    secondary: [
+      {
+        content: "Discard",
+        accessibilityLabel: "Discard action label",
+        commandFor: "unsaved-modal",
+        command: "--show" as "--show",
+      },
+      {
+        content: "Delete ",
+        tone: ToneValue.Critical as "critical",
+        accessibilityLabel: "Delete action label",
+        commandFor: "delete-modal",
+        loading: isSubmitting,
+      },
+    ],
   };
 
+  if (!editedData) return null;
+
   return (
-    <Page
-      fullWidth
-      title={editedData?.name}
-      backAction={actions.back}
+    <PageLayout
+      title="3D & AR Product Visualisers"
       primaryAction={actions.primary}
-      secondaryActions={actions.secondary.header}
+      secondaryAction={actions.secondary}
     >
-      <Divider />
-      <CustomModal
-        content={{
-          title: "Delete Visualiser",
-          subtitle:
-            "Are you sure you want to delete this visualiser? This action cannot be undone.",
-        }}
-        modal={{
-          open: confirmationModal,
-          setModal: setConfirmationModal,
-        }}
-        actions={{
-          primary: {
-            tone: ToneValue.Critical,
-            content: "Delete",
-            onAction: handleDelete,
-          },
-        }}
+      <s-divider />
+      <ProductVisualiserForm
+        data={editedData}
+        setData={
+          setEditedData as React.Dispatch<
+            React.SetStateAction<ProductVisualiserFormState>
+          >
+        }
+        validation={state.validation}
+        bannerState={state.bannerState}
+        setBannerState={(value) => handleChange(value, "bannerState")}
       />
-      <TitleBar title={editedData?.name} />
-      <FormLayout>
-        {editedData && (
-          <Layout>
-            <Layout.Section>{sectionOneMarkup()}</Layout.Section>
-            <Layout.Section variant="oneThird">
-              {sectionTwoMarkup()}
-            </Layout.Section>
-          </Layout>
-        )}
-        <PageActions
-          primaryAction={actions.primary}
-          secondaryActions={actions.secondary.footer}
-        />
-      </FormLayout>
-    </Page>
+      <UnsavedModal />
+      <DeleteModal />
+    </PageLayout>
   );
 }

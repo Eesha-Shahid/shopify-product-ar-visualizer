@@ -3,7 +3,7 @@ import {
   prepareSuccessResponse,
   prepareFailedResponse,
 } from "app/utils";
-import db from "app/utils/db.server";
+import db from "app/db.server";
 import { getPageSettingsByID, getConnectedProductById } from "app/api";
 import { HttpError } from "app/utils/error";
 

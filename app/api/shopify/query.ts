@@ -1,12 +1,30 @@
-export const GET_PRODUCTS = `
-  query GetProducts($first: Int!) {
-    products(first: $first) {
+export const GET_PRODUCTS_LIST = `
+  query GetProducts($first: Int!, $after: String) {
+    products(first: $first, after: $after) {
       nodes {
         id
         title
         onlineStorePreviewUrl
         vendor
-        status
+        variants(first: 10) {
+          nodes {
+            id
+            displayName
+            media(first: 10) {
+              nodes {
+                preview {
+                  image {
+                    url
+                  }
+                }
+              }
+            }
+            title
+            image {
+              url
+            }
+          }
+        }
         featuredMedia {
           preview {
             image {

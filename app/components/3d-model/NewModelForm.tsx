@@ -1,31 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigation, useRouteLoaderData, useSubmit } from "@remix-run/react";
-
 import {
-  BlockStack,
-  Box,
-  Text,
-  Button,
-  Card,
   Form,
-  InlineStack,
-  FormLayout,
-} from "@shopify/polaris";
-
-import { CustomTextfield, CustomComboBox } from "app/components";
-import { ResponsePayload, validateNewModelForm } from "app/utils";
+  useNavigation,
+  useRouteLoaderData,
+  useSubmit,
+} from "react-router";
+import { CustomTextfield, CustomComboBox, SectionLayout, Typography } from "app/components";
+import { ErrorPayload, parseError } from "app/utils";
+import { ButtonVariant } from "app/constants/enums";
 
 // Types
 import type { NewModelFormType } from "app/models";
 import type { Product } from "@shopify/app-bridge-react";
+import { NewModalFormSchema } from "app/definitions/validators/new-modal-form";
 
 const NewModelForm = () => {
   const submit = useSubmit();
   const navigation = useNavigation();
-  const { data } = useRouteLoaderData("routes/app.create-3d-models") as ResponsePayload<{ products: Product[] }>
-  const { products } = data;
+  const { products } = useRouteLoaderData("routes/app.create-3d-models") as {
+    products: Product[];
+  };
 
-  const [form, setForm] = useState<NewModelFormType>({
+  const [selectedItems, setSelectedItems] = useState<
+    { id: string; label: string }[]
+  >([]);
+  const [formState, setFormState] = useState<NewModelFormType>({
     firstName: "",
     lastName: "",
     email: "",
@@ -34,7 +33,16 @@ const NewModelForm = () => {
     products: [],
   });
 
-  const [errorState, setErrorState] = useState<Partial<NewModelFormType>>({});
+  enum ColumnKey {
+    FirstName = "firstName",
+    LastNamae = "lastName",
+    Email = "email",
+    Phone = "phone",
+    Message = "message",
+    Products = "products",
+  }
+
+  const [errorPayload, setErrorPayload] = useState<ErrorPayload | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const prevNavState = useRef(navigation.state);
 
@@ -42,42 +50,31 @@ const NewModelForm = () => {
     () =>
       products.map((product) => ({
         label: product.title,
-        value: product.id,
+        id: product.id,
       })),
     [products],
   );
 
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof NewModelFormType) => {
-      setForm((prev) => ({ ...prev, [fieldName]: value }));
+      setFormState((prev) => ({ ...prev, [fieldName]: value }));
     },
     [],
   );
 
-  const handleErrorChange = useCallback((value: unknown, fieldName: string) => {
-    setErrorState((prev) => ({ ...prev, [fieldName]: value }));
-  }, []);
-
   const handleSubmit = () => {
-    const trimmedForm = Object.fromEntries(
-      Object.entries(form).map(([key, val]) => [
-        key,
-        typeof val === "string" ? val.trim() : val,
-      ]),
-    ) as NewModelFormType;
-
-    const { valid, key, error } = validateNewModelForm(trimmedForm);
-
-    if (!valid && key) {
-      handleErrorChange(error, key.toString());
-      setTimeout(() => handleErrorChange(undefined, key.toString()), 3000);
+    const validation = NewModalFormSchema.safeParse(formState);
+    if (validation && !validation.success) {
+      let errorPayload = parseError(validation);
+      setErrorPayload(errorPayload);
+      setTimeout(() => setErrorPayload(null), 3000);
       return;
     }
 
     const formData = new FormData();
     formData.append("formAction", "custom-configurator-request");
 
-    for (const [key, value] of Object.entries(trimmedForm)) {
+    for (const [key, value] of Object.entries(formState)) {
       formData.append(
         key,
         typeof value === "object" ? JSON.stringify(value) : value,
@@ -87,144 +84,167 @@ const NewModelForm = () => {
   };
 
   useEffect(() => {
+    const productList = products.filter((product) =>
+      selectedItems.some((item) => item.id === product.id),
+    );
+    handleChange(productList, "products");
+  }, [selectedItems]);
+
+  useEffect(() => {
     if (prevNavState.current === "loading" && navigation.state === "idle") {
       setSubmitted(true);
-      setForm({
+      setFormState({
         firstName: "",
         lastName: "",
         email: "",
         phone: "",
-        products: [],
         message: "",
+        products: [],
       });
-      setErrorState({});
+      setSelectedItems([])
+      setErrorPayload(null);
     }
     prevNavState.current = navigation.state;
   }, [navigation.state]);
 
-  if (submitted) {
-    return (
-      <Card padding={"1200"}>
-        <BlockStack gap="400">
-          <Text as="h2" variant="headingLg" alignment="center">
-            Thank you. Your request has been submitted.
-          </Text>
-          <Text as="p" variant="bodyMd" alignment="center">
-            Our team will review the details and get back to you within 1 to 2
-            business days. Please keep an eye out for an email from{" "}
-            <strong>info@shopxr.org</strong>.
-          </Text>
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <Button variant="primary" onClick={() => setSubmitted(false)}>
+  const renderForm = () => {
+    if (submitted) {
+      return (
+        <s-stack gap='base'>
+          <s-stack
+            gap="large"
+            justifyContent="center"
+            alignItems="center"
+            paddingBlock="large-500"
+            paddingInlineStart="large-100"
+          >
+            <Typography
+              type="heading"
+              size="lg"
+              text="Thank you. Your request has been submitted."
+            />
+            <Typography
+              type="paragraph"
+              size="sm"
+              text={
+                <>
+                  Our team will review the details and get back to you within 1
+                  to 2 business days. Please keep an eye out for an email from{" "}
+                  <strong>info@shopxr.org</strong>.
+                </>
+              }
+            />
+          </s-stack>
+          <s-stack direction="inline" justifyContent="end">
+            <s-button
+              onClick={() => setSubmitted(false)}
+              variant={ButtonVariant.Primary}
+            >
               Submit Another Request
-            </Button>
-          </div>
-        </BlockStack>
-      </Card>
-    );
-  }
-
-  return (
-    <Box paddingBlockEnd="1000">
-      <Card padding="800">
-        <Form onSubmit={handleSubmit}>
-          <BlockStack gap="800">
-            <FormLayout.Group>
+            </s-button>
+          </s-stack>
+        </s-stack>
+      );
+    }
+    return (
+      <Form>
+        <s-stack gap="large">
+          <s-grid gridTemplateColumns="repeat(12, 1fr)" gap="base">
+            <s-grid-item gridColumn="span 6">
               <CustomTextfield
                 label="First Name"
-                currentValue={form.firstName}
+                currentValue={formState.firstName}
                 onChange={(value) => handleChange(value, "firstName")}
-                autoComplete="given-name"
-                error={errorState.firstName ?? undefined}
+                error={
+                  errorPayload && errorPayload.key === ColumnKey.FirstName
+                    ? errorPayload.error
+                    : undefined
+                }
               />
+            </s-grid-item>
+            <s-grid-item gridColumn="span 6">
               <CustomTextfield
                 label="Last Name"
-                currentValue={form.lastName}
+                currentValue={formState.lastName}
                 onChange={(value) => handleChange(value, "lastName")}
-                autoComplete="family-name"
-                error={errorState.lastName ?? undefined}
+                error={
+                  errorPayload && errorPayload.key === ColumnKey.LastNamae
+                    ? errorPayload.error
+                    : undefined
+                }
               />
-            </FormLayout.Group>
-            <FormLayout.Group>
+            </s-grid-item>
+            <s-grid-item gridColumn="span 6">
               <CustomTextfield
                 type="email"
                 label="Email"
-                currentValue={form.email}
+                currentValue={formState.email}
                 onChange={(value) => handleChange(value, "email")}
-                autoComplete="email"
-                error={errorState.email ?? undefined}
+                error={
+                  errorPayload && errorPayload.key === ColumnKey.Email
+                    ? errorPayload.error
+                    : undefined
+                }
               />
+            </s-grid-item>
+            <s-grid-item gridColumn="span 6">
               <CustomTextfield
                 type="tel"
                 label="Phone Number"
-                currentValue={form.phone}
+                currentValue={formState.phone}
                 onChange={(value) => handleChange(value, "phone")}
-                autoComplete="tel"
-                error={errorState.phone ?? undefined}
-              />
-            </FormLayout.Group>
-            <CustomComboBox
-              multiple
-              includeIcon
-              content={{
-                label: "Product Selection",
-                placeholder: "Search Products",
-                options: deselectedOptions,
-                resourceName: {
-                  singular: "product",
-                  plural: "products",
-                },
-                helpText: (
-                  <Text as="p">
-                    Browse and select the products that you like to create the
-                    3D models for.
-                  </Text>
-                ),
-              }}
-              onChange={(selected, action) => {
-                const updated = [...form.products];
-
-                if (Array.isArray(selected) && selected.length === 0) {
-                  handleChange([], "products");
-                } else {
-                  if (action === "add") {
-                    const match = products.find(
-                      (product) => product.id === selected,
-                    );
-                    if (!match) return;
-                    if (!updated.some((p) => p.id === match.id)) {
-                      updated.push(match);
-                      handleChange(updated, "products");
-                    }
-                  } else if (action === "remove") {
-                    const filtered = updated.filter((p) => p.id !== selected);
-                    handleChange(filtered, "products");
-                  }
+                error={
+                  errorPayload && errorPayload.key === ColumnKey.Phone
+                    ? errorPayload.error
+                    : undefined
                 }
-              }}
-            />
-            <CustomTextfield
-              label="Additional Message For Us:"
-              currentValue={form.message}
-              onChange={(value) => handleChange(value, "message")}
-              multiline={4}
-              autoComplete="off"
-              error={errorState.message ?? undefined}
-            />
-            <InlineStack align="end">
-              <Button
-                submit
-                variant="primary"
-                loading={navigation.state === "submitting"}
-              >
-                Submit
-              </Button>
-            </InlineStack>
-          </BlockStack>
-        </Form>
-      </Card>
-    </Box>
-  );
+              />
+            </s-grid-item>
+            <s-grid-item gridColumn="span 12">
+              <CustomComboBox
+                label="Product Selection"
+                placeholder="Search Product"
+                detail="Browse and select the products that you like to create the
+                      3D models for."
+                options={deselectedOptions}
+                selectedOptions={selectedItems}
+                onChange={setSelectedItems}
+                error={
+                  errorPayload && errorPayload.key === ColumnKey.Products
+                    ? errorPayload.error
+                    : undefined
+                }
+              />
+            </s-grid-item>
+            <s-grid-item gridColumn="span 12">
+              <CustomTextfield
+                type="textarea"
+                label="Additional Message For Us:"
+                currentValue={formState.message}
+                onChange={(value) => handleChange(value, "message")}
+                error={
+                  errorPayload && errorPayload.key === ColumnKey.Message
+                    ? errorPayload.error
+                    : undefined
+                }
+              />
+            </s-grid-item>
+          </s-grid>
+          <s-stack direction="inline" justifyContent="end">
+            <s-button
+              loading={navigation.state === "submitting"}
+              variant={ButtonVariant.Primary}
+              onClick={handleSubmit}
+            >
+              Submit
+            </s-button>
+          </s-stack>
+        </s-stack>
+      </Form>
+    );
+  };
+
+  return <SectionLayout title="Create 3D Models">{renderForm()}</SectionLayout>;
 };
 
 export default NewModelForm;

@@ -1,63 +1,67 @@
-import type { TabProps } from "@shopify/polaris";
-import { BlockStack, Tabs, Text } from "@shopify/polaris";
-import React from "react";
-
-interface CustomTabsProps {
-  title?: string;
-  options: TabProps[];
-  currentValue: string | number;
-  onChange: (value: string | number) => void;
-  children?: React.ReactNode;
-}
+import { ToneValue } from "app/constants/enums";
+import { Typography } from "app/components";
+import { CustomTabsProps } from "./types";
 
 const CustomTabs = ({
-  title,
+  label,
+  required = false,
   options,
   currentValue,
   onChange,
-  children
+  interestFor
 }: CustomTabsProps) => {
+  const padding = interestFor === 'table' ? '8px 15px' : '10px 40px';
+  const borderRadius = interestFor === 'table' ? '0.5rem' : '1.5rem';
+  const gap = interestFor === 'table' ? 'small' : 'large';
+  
   return (
-    <BlockStack>
-      {title && (
-        <Text as="h1" variant="headingMd" fontWeight="regular">
-          {title}
-        </Text>
+    <s-stack rowGap="small">
+      {label && (
+        <s-stack direction="inline">
+          <Typography type="heading" text={label} size="sm" />
+          {required && (
+            <Typography
+              type="heading"
+              text="*"
+              size="sm"
+              tone={ToneValue.Critical}
+              style={{ marginLeft: "0.2rem" }}
+            />
+          )}
+        </s-stack>
       )}
-      <div style={{ display: "flex" }}>
-        <Tabs
-          tabs={options}
-          selected={options.findIndex((tab) => tab.content === currentValue)}
-          onSelect={(selectedTabIndex: number) => {
-            if (typeof currentValue === "string") {
-              onChange(options[selectedTabIndex].content.toLowerCase());
-            } else {
-              onChange(selectedTabIndex);
+      <s-stack direction="inline" gap={gap}>
+        {options.map((option, index) => (
+          <button
+            type="button" 
+            key={index}
+            className={`custom-tab ${currentValue === option.value ? "active" : ""}`}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+        <style>
+          {`
+            .custom-tab {
+              border: none;
+              background: transparent;
+              padding: ${padding};
+              border-radius: ${borderRadius};
             }
-          }}
-        >
-          {children}
-        </Tabs>
-      </div>
-      <style>
-        {`
-          .Polaris-Tabs__TabContainer {
-            flex: 1 !important;
-          }
-          .Polaris-Tabs__Tab {
-            justify-content: center;
-            width: 100%;
-          }
-          .Polaris-Tabs__Outer {
-            width: 100%;
-          }
-          .Polaris-Tabs__Tab--selected {
-            border-radius: 12px !important;
-            padding: 8px 16px !important;
-          }           
-        `}
-      </style>
-    </BlockStack>
+
+            .custom-tab:hover {
+              cursor: pointer;
+              background: #EBEBEB;
+            }
+
+            .custom-tab.active {
+              background: #EBEBEB;
+            }
+          `}
+        </style>
+      </s-stack>
+    </s-stack>
   );
 };
 

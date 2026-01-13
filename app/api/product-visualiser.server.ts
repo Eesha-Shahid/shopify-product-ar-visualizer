@@ -1,7 +1,6 @@
-import db from "app/utils/db.server";
+import db from "app/db.server";
 import { FileUploadType, StatusType } from "app/constants/enums";
 import { HttpError } from "app/utils/error";
-import { authenticate } from "app/shopify.server";
 import {
   addConnectedProducts,
   deleteCollectionVisualisersByProductVisualiserID,
@@ -19,7 +18,7 @@ import {
 // Types
 import type { CustomFile, IProductVisualiser, IVariant } from "app/models";
 import type { Variant } from "@prisma/client";
-import type { AdminApiContextWithoutRest } from "node_modules/@shopify/shopify-app-remix/dist/ts/server/clients";
+import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 
 const getProductVisualisers = async (shop: string): Promise<Response> => {
   try {
@@ -46,7 +45,10 @@ const getProductVisualisers = async (shop: string): Promise<Response> => {
         createdAt: "desc",
       },
     });
-    return prepareSuccessResponse(data, "Product Visualisers Fetched Successfully");
+    return prepareSuccessResponse(
+      data,
+      "Product Visualisers Fetched Successfully",
+    );
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
@@ -77,7 +79,10 @@ const getProductVisualiserByID = async (
     if (!data) {
       throw new HttpError("Visualiser Not Found", 400);
     }
-    return prepareSuccessResponse(data, "Product Visualiser Fetched Successfully",);
+    return prepareSuccessResponse(
+      data,
+      "Product Visualiser Fetched Successfully",
+    );
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
@@ -87,20 +92,20 @@ const getProductVisualiserByID = async (
 };
 
 const createProductVisualiser = async (
-  request: Request,
+  admin: AdminApiContext,
   productVisualiser: Omit<IProductVisualiser, "connectedProducts" | "id"> & {
     connectedProducts: string[];
   },
 ): Promise<Response> => {
   try {
-    const { admin } = await authenticate.admin(request);
-    if (!productVisualiser.shop) throw new HttpError("Unauthorized Access", 401);
+    if (!productVisualiser.shop)
+      throw new HttpError("Unauthorized Access", 401);
     if (productVisualiser.name === "") {
-      throw new HttpError("Visualiser name cannot be empty!", 400)
+      throw new HttpError("Visualiser name cannot be empty!", 400);
     }
 
     if (!productVisualiser.thumbnailFile?.url) {
-      throw new HttpError("Thumbnail is required!", 400)
+      throw new HttpError("Thumbnail is required!", 400);
     }
 
     const [uploadedThumbnail] = await resolveAll([
@@ -112,7 +117,7 @@ const createProductVisualiser = async (
       ),
     ]);
     if (uploadedThumbnail.error) {
-      throw new Error(uploadedThumbnail.error)
+      throw new Error(uploadedThumbnail.error);
     }
 
     const variantsWithUploadedFiles = await Promise.all(
@@ -132,7 +137,7 @@ const createProductVisualiser = async (
           ]);
 
           if (glbResponse.error) {
-            throw new Error(glbResponse.error)
+            throw new Error(glbResponse.error);
           }
           uploadedGlb = glbResponse.data;
         }
@@ -147,7 +152,7 @@ const createProductVisualiser = async (
             ),
           ]);
           if (usdzResponse.error) {
-            throw new Error(usdzResponse.error)
+            throw new Error(usdzResponse.error);
           }
           uploadedUsdz = usdzResponse.data;
         }
@@ -159,10 +164,10 @@ const createProductVisualiser = async (
               (variant.iconFile as CustomFile).url as File,
               "Icon File",
               FileUploadType.Image,
-            )
+            ),
           ]);
           if (iconResponse.error) {
-            throw new Error(iconResponse.error)
+            throw new Error(iconResponse.error);
           }
           uploadedIcon = iconResponse.data;
         }
@@ -170,15 +175,9 @@ const createProductVisualiser = async (
         return {
           name: variant.name,
           iconColour: uploadedIcon ? null : variant.iconColour,
-          iconFile: uploadedIcon
-            ? { connect: uploadedIcon }
-            : undefined,
-          glbFile: uploadedGlb
-            ? { connect: uploadedGlb }
-            : undefined,
-          usdzFile: uploadedUsdz
-            ? { connect: uploadedUsdz }
-            : undefined,
+          iconFile: uploadedIcon ? { connect: uploadedIcon } : undefined,
+          glbFile: uploadedGlb ? { connect: uploadedGlb } : undefined,
+          usdzFile: uploadedUsdz ? { connect: uploadedUsdz } : undefined,
         };
       }) as unknown as Variant[],
     );
@@ -197,11 +196,16 @@ const createProductVisualiser = async (
       },
     });
 
-    const [connectedProducts] = await resolveAll([ addConnectedProducts(visualiser.id, productVisualiser.connectedProducts) ]);
+    const [connectedProducts] = await resolveAll([
+      addConnectedProducts(visualiser.id, productVisualiser.connectedProducts),
+    ]);
     if (connectedProducts.error) {
-      throw new Error(connectedProducts.error)
+      throw new Error(connectedProducts.error);
     }
-    return prepareSuccessResponse(visualiser, "Product Visualiser Created Successfully",);
+    return prepareSuccessResponse(
+      visualiser,
+      "Product Visualiser Created Successfully",
+    );
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
@@ -212,7 +216,7 @@ const createProductVisualiser = async (
 };
 
 const updateProductVisualiser = async (
-  admin: AdminApiContextWithoutRest,
+  admin: AdminApiContext,
   productVisualiser: Omit<IProductVisualiser, "connectedProducts">,
   previousVisualiser: {
     thumbnailId: string;
@@ -220,12 +224,10 @@ const updateProductVisualiser = async (
   },
 ): Promise<Response> => {
   try {
-    if (!productVisualiser.shop) throw new HttpError("Unauthorized Access", 401);
+    if (!productVisualiser.shop)
+      throw new HttpError("Unauthorized Access", 401);
     if (!productVisualiser.name || productVisualiser.name === "") {
-      throw new HttpError(
-        "Visualiser name cannot be empty!",
-        400,
-      );
+      throw new HttpError("Visualiser name cannot be empty!", 400);
     }
 
     if (
@@ -243,16 +245,16 @@ const updateProductVisualiser = async (
 
     let uploadedThumbnail: any = undefined;
     if (productVisualiser.thumbnailFile?.url instanceof File) {
-      const [ thumbResponse ] = await resolveAll([
+      const [thumbResponse] = await resolveAll([
         uploadFile(
           admin,
           productVisualiser.thumbnailFile.url,
           `Thumbnail Image`,
           FileUploadType.Image,
-        )
+        ),
       ]);
       if (thumbResponse.error) {
-        throw new Error(thumbResponse.error)
+        throw new Error(thumbResponse.error);
       }
       uploadedThumbnail = thumbResponse.data;
       fileIdsToDelete.push(previousVisualiser.thumbnailId);
@@ -291,16 +293,11 @@ const updateProductVisualiser = async (
             if (fileData.id) {
               fileIdsToDelete.push(fileData.id);
             }
-            const [ uploadedFile ] = await resolveAll([
-              uploadFile(
-                admin,
-                fileData.url as File,
-                label,
-                type,
-              )
+            const [uploadedFile] = await resolveAll([
+              uploadFile(admin, fileData.url as File, label, type),
             ]);
             if (uploadedFile.error) {
-              throw new Error(uploadedFile.error)
+              throw new Error(uploadedFile.error);
             }
             uploaded[key] = uploadedFile.data;
           }
@@ -326,7 +323,7 @@ const updateProductVisualiser = async (
         };
       }),
     );
-
+    
     const toCreate = processedVariants
       .filter((v) => !v.id || !previousIds.has(v.id))
       .map((v) => ({
@@ -358,7 +355,7 @@ const updateProductVisualiser = async (
         if (v.iconFile?.id) fileIdsToDelete.push(v.iconFile.id);
         return { id: v.id };
       });
-
+    
     await db.productVisualiser.update({
       where: { id: productVisualiser.id },
       data: {
@@ -378,16 +375,19 @@ const updateProductVisualiser = async (
       },
     });
 
-    const [ deleteResponse ] = await resolveAll([
+    const [deleteResponse] = await resolveAll([
       deleteFiles(admin, fileIdsToDelete, {
         deleteFromDb: false,
         deleteFromStorage: true,
-      })
+      }),
     ]);
     if (deleteResponse.error) {
-      throw new Error(deleteResponse.error)
+      throw new Error(deleteResponse.error);
     }
-    return prepareSuccessResponse(null, "Product Visualiser Updated Successfully",);
+    return prepareSuccessResponse(
+      null,
+      "Product Visualiser Updated Successfully",
+    );
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
@@ -397,7 +397,7 @@ const updateProductVisualiser = async (
 };
 
 const deleteProductVisualiser = async (
-  admin: AdminApiContextWithoutRest,
+  admin: AdminApiContext,
   shop: string,
   visualiserID: number | null,
 ): Promise<Response> => {
@@ -409,7 +409,7 @@ const deleteProductVisualiser = async (
       getProductVisualiserByID(shop, visualiserID),
     ]);
     if (visualiser.error) {
-      throw new Error(visualiser.error)
+      throw new Error(visualiser.error);
     }
 
     const fileIdsToDelete: string[] = [];
@@ -421,31 +421,35 @@ const deleteProductVisualiser = async (
       if (variant.usdzFile?.id) fileIdsToDelete.push(variant.usdzFile.id);
     }
 
-    const [deleteColVisResponse, deleteProductResponse, deleteVarResponse] = await resolveAll([
-      deleteCollectionVisualisersByProductVisualiserID(visualiserID),
-      deleteConnectedProducts(visualiserID),
-      deleteVariants(visualiserID),
-    ]);
+    const [deleteColVisResponse, deleteProductResponse, deleteVarResponse] =
+      await resolveAll([
+        deleteCollectionVisualisersByProductVisualiserID(visualiserID),
+        deleteConnectedProducts(visualiserID),
+        deleteVariants(visualiserID),
+      ]);
 
     if (deleteColVisResponse.error) {
-      throw new Error(deleteColVisResponse.error)
-    }
-    else if (deleteProductResponse.error) {
-      throw new Error(deleteProductResponse.error)
-    }
-    else if (deleteVarResponse.error) {
-      throw new Error(deleteVarResponse.error)
+      throw new Error(deleteColVisResponse.error);
+    } else if (deleteProductResponse.error) {
+      throw new Error(deleteProductResponse.error);
+    } else if (deleteVarResponse.error) {
+      throw new Error(deleteVarResponse.error);
     }
 
     await db.productVisualiser.delete({
       where: { id: visualiserID },
     });
 
-    const [deleteFileResponse] =  await resolveAll([ deleteFiles(admin, fileIdsToDelete) ]);
+    const [deleteFileResponse] = await resolveAll([
+      deleteFiles(admin, fileIdsToDelete),
+    ]);
     if (deleteFileResponse.error) {
-      throw new Error(deleteFileResponse.error)
+      throw new Error(deleteFileResponse.error);
     }
-    return prepareSuccessResponse(null, "Product Visualiser Deleted Successfully");
+    return prepareSuccessResponse(
+      null,
+      "Product Visualiser Deleted Successfully",
+    );
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
@@ -470,9 +474,15 @@ const disableProductVisualisers = async (
         status: StatusType.Disabled,
       },
     });
-    return prepareSuccessResponse(null, "Disabled Product Visualisers Successfully");
+    return prepareSuccessResponse(
+      null,
+      "Disabled Product Visualisers Successfully",
+    );
   } catch (error) {
-    return prepareFailedResponse(error, "Failed to Disable Product Visualisers");
+    return prepareFailedResponse(
+      error,
+      "Failed to Disable Product Visualisers",
+    );
   }
 };
 

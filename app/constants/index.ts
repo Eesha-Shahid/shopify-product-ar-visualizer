@@ -1,4 +1,4 @@
-import type { IndexFiltersProps } from "@shopify/polaris";
+// import type { IndexFiltersProps } from "@shopify/polaris";
 import { AcceptedFileType, AppTabs, FileUploadType, PlanType, StatusType, ToneValue } from "./enums";
 
 export const TabRoutes: Record<AppTabs, string> = {
@@ -29,26 +29,6 @@ export const tableLabels: Record<string, { label: string, tone: string }> = {
   ARCHIVED: { label: StatusType.Archived, tone: ToneValue.Critical },
 };
 
-export const SORT_OPTIONS = {
-  NAME_ASC: 'name asc',
-  NAME_DESC: 'name desc'
-} as const;
-
-type SortValue = `${string} ${'asc' | 'desc'}`;
-
-export const sortLabels: IndexFiltersProps['sortOptions'] = [
-  {
-    label: 'Name',
-    directionLabel: 'A-Z',
-    value: SORT_OPTIONS.NAME_ASC as unknown as SortValue,
-  },
-  {
-    label: 'Name',
-    directionLabel: 'Z-A',
-    value: SORT_OPTIONS.NAME_DESC as unknown as SortValue,
-  },
-];
-
 export const mimeTypesMap = {
   [FileUploadType.Image]: 'image/*',
   [FileUploadType.Glb]: AcceptedFileType.GLB,
@@ -75,7 +55,7 @@ export const planDetails: Record<PlanType, {
     symbol: string;
     code: string;
   }
-  frequency: string;
+  period: string;
 }> = {
   [PlanType.STARTER_PLAN]: {
     features: [
@@ -89,7 +69,7 @@ export const planDetails: Record<PlanType, {
       symbol: "$",
       code: 'USD',
     },
-    frequency: "month",
+    period: "month",
   },
   [PlanType.BASIC_PLAN]: {
     features: [
@@ -103,7 +83,7 @@ export const planDetails: Record<PlanType, {
       symbol: "$",
       code: 'USD',
     },
-    frequency: "month",
+    period: "month",
   },
   [PlanType.PRO_PLAN]: {
     featuredText: "Most Popular",
@@ -118,7 +98,7 @@ export const planDetails: Record<PlanType, {
       symbol: "$",
       code: 'USD',
     },
-    frequency: "month",
+    period: "month",
   },
   [PlanType.ADVANCED_PLAN]: {
     features: [
@@ -132,11 +112,11 @@ export const planDetails: Record<PlanType, {
       symbol: "$",
       code: 'USD',
     },
-    frequency: "month",
+    period: "month",
   },
 };
 
-export const extensionToMime: Record<string, AcceptedFileType> = {
+export const EXTENSION_TO_MIME: Record<string, AcceptedFileType> = {
   jpg: AcceptedFileType.JPEG,
   jpeg: AcceptedFileType.JPEG,
   png: AcceptedFileType.PNG,
@@ -144,4 +124,39 @@ export const extensionToMime: Record<string, AcceptedFileType> = {
   gltf: AcceptedFileType.GLTF,
   usdz: AcceptedFileType.USDZ,
   bin: AcceptedFileType.OCTET_STREAM
+};
+
+export const MIME_TO_EXTENSIONS: Record<AcceptedFileType, string[]> = {
+  [AcceptedFileType.JPEG]: ["jpg", "jpeg"],
+  [AcceptedFileType.PNG]: ["png"],
+  [AcceptedFileType.GLB]: ["glb"],
+  [AcceptedFileType.GLTF]: ["gltf"],
+  [AcceptedFileType.USDZ]: ["usdz"],
+  [AcceptedFileType.OCTET_STREAM]: ["bin"],
+};
+
+export const SEGMENT_OPTIONS = [
+  { label: "Product Visualisers", value: "product-visualisers", path: "/app/product-visualisers" },
+  {
+    label: "Collection Visualisers",
+    value: "collection-visualisers",
+    path: "/app/collection-visualisers",
+  },
+  { label: "Create 3D Models", value: "create-3d-models", path: "/app/create-3d-models" },
+  { label: "Plans", value: "plans", path: "/app/plans" },
+  { label: "Settings", value: "settings", path: "/app/settings" },
+];
+
+export const STATUS_LABELS: Record<number, StatusType> = {
+  1: StatusType.Active,
+  2: StatusType.Draft,
+  3: StatusType.Archived,
+  4: StatusType.Disabled,
+};
+
+export const STATUS_VALUES: Record<StatusType, number> = {
+  [StatusType.Active]: 1,
+  [StatusType.Draft]: 2,
+  [StatusType.Archived]: 3,
+  [StatusType.Disabled]: 4,
 };

@@ -1,12 +1,12 @@
-import "@shopify/shopify-app-remix/adapters/node";
+import "@shopify/shopify-app-react-router/adapters/node";
 import {
   ApiVersion,
   AppDistribution,
   BillingInterval,
   shopifyApp,
-} from "@shopify/shopify-app-remix/server";
+} from "@shopify/shopify-app-react-router/server";
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
-import prisma from "./utils/db.server";
+import prisma from "./db.server";
 import { PlanType } from "./constants/enums";
 import { planDetails } from "./constants";
 
@@ -20,21 +20,23 @@ const shopify = shopifyApp({
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
   billing: Object.values(PlanType)
-    .filter(planKey => planKey !== PlanType.STARTER_PLAN)
-    .reduce((acc, planKey) => {
-      const details = planDetails[planKey];
-      if (details) {
-        acc[planKey] = {
-          amount: details.price,
-          currencyCode: details.currency.code,
-          interval: BillingInterval.Every30Days,
-        };
-      }
+    .filter((plan) => plan !== PlanType.STARTER_PLAN)
+    .reduce((acc, plan) => {
+      const details = planDetails[plan];
+
+      acc[plan] = {
+        lineItems: [
+          {
+            amount: details.price,
+            currencyCode: details.currency.code,
+            interval: BillingInterval.Every30Days
+          }
+        ]
+      };
       return acc;
     }, {} as Record<PlanType, any>),
   future: {
-    unstable_newEmbeddedAuthStrategy: true,
-    removeRest: true,
+    expiringOfflineAccessTokens: true,
   },
   ...(process.env.SHOP_CUSTOM_DOMAIN
     ? { customShopDomains: [process.env.SHOP_CUSTOM_DOMAIN] }

@@ -27,21 +27,18 @@ export enum StatusType {
   Disabled = 'disabled'
 }
 
+export enum IconType {
+  UploadImage = 'Upload Image',
+  SelectColour = 'Select Colour' 
+}
+
 export enum ToneValue {
   Info = "info",
   Success = "success",
   Warning = "warning",
   Critical = "critical",
-  Attention = "attention",
-  New = "new",
-  Magic = "magic",
-  InfoStrong = "info-strong",
-  SuccessStrong = "success-strong",
-  WarningStrong = "warning-strong",
-  CriticalStrong = "critical-strong",
-  AttentionStrong = "attention-strong",
-  ReadOnly = "read-only",
-  Enabled = "enabled"
+  Neutral = "neutral",
+  Caution = "caution"
 }
 
 export enum AcceptedFileType {
@@ -91,4 +88,22 @@ export enum PlanType {
 
 export enum StandalonePageType {
   HOME = "home",
+}
+
+export enum ButtonVariant {
+  Auto = 'auto',
+  Primary = 'primary',
+  Secondary = 'secondary',
+  Tertiary = 'tertiary' 
+}
+
+export enum ButtonSlot {
+  Primary = 'primary-action',
+  Secondary = 'secondary-actions'
+}
+
+export enum PageSize {
+  Small = 'small',
+  Base = 'base',
+  Large = 'large'
 }

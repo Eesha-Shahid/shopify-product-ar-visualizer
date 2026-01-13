@@ -1,100 +1,85 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { redirect, useFetcher, useLoaderData } from "@remix-run/react";
-import { Modal, TitleBar } from "@shopify/app-bridge-react";
-import {
-  BlockStack,
-  Box,
-  InlineStack,
-  Text,
-  Page,
-  ResourceItem,
-  ResourceList,
-  TextField,
-  Thumbnail,
-  Button,
-  Divider,
-} from "@shopify/polaris";
+import { useFetcher, useLoaderData, useNavigate } from "react-router";
 
 import {
   disableProductVisualisers,
   getProductVisualisers,
-} from "app/api/product-visualiser.server";
-
+  cancelSubscription,
+  sendCustomConfiguratorEmail,
+} from "app/api";
 import {
   CustomConfiguratorForm,
-  CustomInlineError,
   InlineBanner,
   PricingCard,
+  CustomTextfield,
+  PageLayout,
 } from "app/components";
-
 import {
-  getFileUrl,
   getVisualiserSkuLimit,
   prepareFailedResponse,
-  prepareSuccessResponse,
-  resolveAll
+  resolveAll,
+  capitalize,
+  getToneForLabel,
 } from "app/utils";
-
 import { planDetails } from "app/constants";
-import { PlanType, ToneValue } from "app/constants/enums";
+import { PlanType, ToneValue, ButtonVariant } from "app/constants/enums";
 import { authenticate } from "app/shopify.server";
-import { cancelSubscription } from "app/api/subscription.server";
 import { HttpError } from "app/utils/error";
 
 // Types
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import type { ConfiguratorFormType, IProductVisualiser } from "app/models";
-import type { ResponsePayload } from 'app/utils';
-import { sendCustomConfiguratorEmail } from "app/api";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import type { ConfiguratorFormType, IProductVisualiser, Tone } from "app/models";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const { session, billing } = await authenticate.admin(request);
     const billingRes = await billing.check();
     const { appSubscriptions } = billingRes;
-    const [ productVisualisers ] = await resolveAll([ getProductVisualisers(session.shop) ]);
-    return prepareSuccessResponse({
-        currentPlan:
-          appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
-        productVisualisers: productVisualisers.data,
-      },
-      "Fetched Plans Data Successfully",
-    );
+    const [productVisualisers] = await resolveAll([
+      getProductVisualisers(session.shop),
+    ]);
+    return {
+      currentPlan:
+        appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
+      productVisualisers: productVisualisers.data,
+    };
   } catch (error) {
     prepareFailedResponse(error, "Failed to Fetch Plans Data");
   }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { billing, session } = await authenticate.admin(request);
+  const { billing, session, redirect } = await authenticate.admin(request);
   const formData = Object.fromEntries(await request.formData());
   const { formAction, ...data } = formData;
   try {
     switch (formAction) {
       case "custom-configurator-request":
-        const [ response ] = await resolveAll([
+        const [response] = await resolveAll([
           sendCustomConfiguratorEmail({
             ...(data as unknown as ConfiguratorFormType),
             shop: `https://${session.shop}`,
-          })
-        ])
+          }),
+        ]);
         if (response.error) throw new Error(response.error);
       case "change-plan": {
         const selectedPlan = data.plan as PlanType;
-        const selectedIds = JSON.parse(data.selectedItems as string) as number[];
-  
+        const selectedIds = JSON.parse(
+          data.selectedItems as string,
+        ) as number[];
+
         if (!selectedPlan || !Object.values(PlanType).includes(selectedPlan)) {
-          throw new HttpError("Invalid Plan Selected", 400)
+          throw new HttpError("Invalid Plan Selected", 400);
         }
-  
+
         if (selectedPlan === PlanType.STARTER_PLAN) {
           await Promise.all([
             disableProductVisualisers(session.shop, selectedIds),
-            cancelSubscription(billing)
-          ])
-          return redirect("/app/plans")
+            cancelSubscription(billing),
+          ]);
+          return redirect("/app/plans");
         }
-  
+
         const shop = session.shop.replace(".myshopify.com", "");
         await Promise.all([
           disableProductVisualisers(session.shop, selectedIds),
@@ -102,9 +87,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             plan: selectedPlan,
             isTest: true,
             returnUrl: `https://admin.shopify.com/store/${shop}/apps/product-ar-visualizer/app/plans`,
-          })
-        ])
-        return prepareSuccessResponse(null, "Plan Updated Successfully");
+          }),
+        ]);
+        return null;
       }
       default:
         throw new HttpError("Invalid Form Action", 400);
@@ -115,25 +100,39 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     switch (formAction) {
       case "custom-configurator-request":
-        return prepareFailedResponse(error, "Failed to Send Configurator Request");
+        return prepareFailedResponse(
+          error,
+          "Failed to Send Configurator Request",
+        );
       case "change-plan":
+        if (error instanceof Response) {
+          const reauthUrl = error.headers.get(
+            "x-shopify-api-request-failure-reauthorize-url",
+          );
+          if (reauthUrl) {
+            return new Response(
+              JSON.stringify({ confirmationUrl: reauthUrl }),
+              {
+                headers: { "Content-Type": "application/json" },
+              },
+            );
+          }
+        }
         return prepareFailedResponse(error, "Failed to Change Plan");
       default:
         return prepareFailedResponse(error, "Invalid Form Action");
     }
   }
-
 };
 
 export default function Plans() {
-  const fetcher = useFetcher<typeof action>();
-  const { data } = useLoaderData<
-    ResponsePayload<{
-      currentPlan: string | null;
-      productVisualisers: IProductVisualiser[];
-    }>
-  >();
-  const { currentPlan, productVisualisers } = data;
+  const fetcher = useFetcher<{ confirmationUrl?: string }>();
+  const confirmationUrl = fetcher.data?.confirmationUrl;
+  const navigate = useNavigate();
+  const { currentPlan, productVisualisers } = useLoaderData<{
+    currentPlan: string | null;
+    productVisualisers: IProductVisualiser[];
+  }>();
   const initialModalState = useMemo(
     () => ({
       isOpen: false,
@@ -210,169 +209,199 @@ export default function Plans() {
     }
   }, [handleReset, handleChange, modal.query, productVisualisers]);
 
-  const renderPlans = () => {
-    return (
-      <InlineStack gap="600" align="center" blockAlign="start">
-        {Object.values(PlanType).map((plan) => {
-          const details = planDetails[plan];
-          const isSelected =
-            (plan === PlanType.STARTER_PLAN && !currentPlan) ||
-            currentPlan === plan;
-
-          return (
-            <PricingCard
-              key={plan}
-              title={plan}
-              featuredText={details.featuredText}
-              features={details.features}
-              price={details.price.toString()}
-              frequency={details.frequency}
-              button={{
-                content: isSelected ? "Current Plan" : "Select Plan",
-                props: {
-                  variant: isSelected ? "secondary" : "primary",
-                  disabled: isSelected,
-                  onClick: () => {
-                    const skuLimit = Number(getVisualiserSkuLimit(plan));
-                    handleChange(skuLimit, "skuLimit");
-                    handleChange(plan as PlanType, "selectedPlan");
-                    if (
-                      modal.filteredVisualisers.length > skuLimit &&
-                      skuLimit !== -1
-                    ) {
-                      handleChange(true, "isOpen");
-                    } else {
-                      handleChange(modal.filteredVisualisers, "selectedItems");
-                      onSave([], plan as PlanType, skuLimit);
-                    }
-                  },
-                },
-              }}
-            />
-          );
-        })}
-      </InlineStack>
-    );
-  };
-
-  const renderProductvisualisers = () => {
-    return (
-      <ResourceList
-        selectable
-        resourceName={{ singular: "product", plural: "products" }}
-        items={modal.filteredVisualisers}
-        renderItem={(item, _id, index) => {
-          const { id, thumbnailFile, name } = item;
-
-          return (
-            <ResourceItem
-              id={id.toString()}
-              onClick={() => {}}
-              accessibilityLabel={`View details for ${name}`}
-            >
-              <InlineStack gap="500" blockAlign="center">
-                <Thumbnail
-                  size="small"
-                  alt={name}
-                  source={getFileUrl(thumbnailFile) as string}
-                />
-                <Text variant="bodyMd" fontWeight="bold" as="h3">
-                  {name}
-                </Text>
-              </InlineStack>
-              {index === modal.filteredVisualisers.length - 1 && <Divider />}
-            </ResourceItem>
-          );
-        }}
-        selectedItems={modal.selectedItems.map((item) => String(item.id))}
-        onSelectionChange={(newSelectedItems) => {
-          let selectedItems: string[] = [];
-          if (Array.isArray(newSelectedItems)) {
-            selectedItems = newSelectedItems.map((item: number | string) =>
-              String(item),
-            );
-          } else if (newSelectedItems === "All") {
-            selectedItems = (productVisualisers as IProductVisualiser[]).map(
-              (product) => product.id.toString(),
-            );
-          }
-          const data = (productVisualisers as IProductVisualiser[]).filter(
-            (product) => selectedItems.includes(product.id.toString()),
-          );
-          handleChange(data, "selectedItems");
-        }}
-        resolveItemId={(item) => String(item.id)}
-      />
-    );
-  };
-
-  const renderModal = () => {
-    return (
-      <Modal open={modal.isOpen} onHide={() => handleReset()}>
-        <TitleBar title={"Remove Product Visualisers"} />
-        <div
-          style={{ height: "600px", display: "flex", flexDirection: "column" }}
-        >
-          <div style={{ flex: 1, overflowY: "auto" }}>
-            <BlockStack gap="400">
-              <Box paddingInline="400" paddingBlockStart="400">
-                <BlockStack gap="400">
-                  <InlineBanner
-                    tone={ToneValue.Critical}
-                    message={`${modal.selectedPlan} supports only ${modal.skuLimit} product ${modal.skuLimit === 1 ? "visualiser" : "visualisers"}. Please select the visualisers you want to remove. Keep in mind, once removed, they will be permanently deleted and cannot be recovered.`}
-                  />
-                  <Box width="70%">
-                    <BlockStack gap="200">
-                      <TextField
-                        label="Search"
-                        labelHidden
-                        placeholder="Search product visualisers"
-                        value={modal.query}
-                        onChange={(value: string) =>
-                          handleChange(value, "query")
-                        }
-                        autoComplete="off"
-                      />
-                      <CustomInlineError error={modal.error} />
-                    </BlockStack>
-                  </Box>
-                </BlockStack>
-              </Box>
-              {renderProductvisualisers()}
-            </BlockStack>
-          </div>
-        </div>
-        <Box paddingBlock={"400"} paddingInline="400">
-          <InlineStack align="end" gap="400">
-            <Button onClick={() => handleReset()}>Cancel</Button>
-            <Button
-              loading={fetcher.state === "submitting"}
-              onClick={() =>
-                onSave(
-                  modal.selectedItems,
-                  modal.selectedPlan as PlanType,
-                  modal.skuLimit,
-                )
+  const renderPlans = () => (
+    <s-grid
+      gap="base"
+      gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))"
+    >
+      {Object.values(PlanType).map((plan, index) => {
+        const isSelected =
+          (plan === PlanType.STARTER_PLAN && !currentPlan) ||
+          currentPlan === plan;
+        return (
+          <PricingCard
+            key={index}
+            {...planDetails[plan]}
+            title={capitalize(plan)}
+            featuredText={
+              plan === PlanType.PRO_PLAN ? "Most Popular" : undefined
+            }
+            isHighlighted={isSelected}
+            isLoading={
+              ["submitting"].includes(fetcher.state) &&
+              fetcher.formMethod === "POST"
+            }
+            confirmationUrl={confirmationUrl ?? undefined}
+            onClick={() => {
+              const skuLimit = Number(getVisualiserSkuLimit(plan));
+              setModal((prev) => ({
+                ...prev,
+                skuLimit,
+                selectedPlan: plan as PlanType,
+              }));
+              if (
+                modal.filteredVisualisers.length > skuLimit &&
+                skuLimit !== -1
+              ) {
+                const openBtn = document.getElementById(
+                  "open-remove-modal",
+                ) as any;
+                openBtn?.click();
+              } else {
+                handleChange(modal.filteredVisualisers, "selectedItems");
+                onSave([], plan as PlanType, skuLimit);
               }
-              variant="primary"
-            >
-              Remove
-            </Button>
-          </InlineStack>
-        </Box>
-      </Modal>
-    );
-  };
+            }}
+          />
+        );
+      })}
+    </s-grid>
+  );
 
   return (
-    <Page fullWidth title="Plans">
-      {renderModal()}
-      <Box paddingBlockEnd={"1000"}>
-        <BlockStack gap={"800"}>
-          {renderPlans()}
-          <CustomConfiguratorForm />
-        </BlockStack>
-      </Box>
-    </Page>
+    <PageLayout title="Plans">
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-remove-modal"
+          commandFor="remove-modal-settings"
+          command="--show"
+        />
+      </div>
+      <s-modal id="remove-modal-settings" heading="Remove Product Visualisers">
+        <s-stack gap="base">
+          <InlineBanner
+            tone={ToneValue.Critical}
+            message={`${modal.selectedPlan} supports only ${modal.skuLimit} product ${modal.skuLimit === 1 ? "visualiser" : "visualisers"}. Please select the visualisers you want to remove. Keep in mind, once removed, they will be permanently deleted and cannot be recovered.`}
+          />
+          <CustomTextfield
+            icon="search"
+            placeholder="Search product visualisers"
+            currentValue={modal.query}
+            onInput={(value) => handleChange(value, "query")}
+          />
+          <s-stack>
+            {modal.filteredVisualisers.map((item, index) => (
+              <s-clickable
+                key={index}
+                borderStyle="solid none none none"
+                border="base"
+                paddingInline="base"
+                paddingBlock="small"
+                onClick={() => {
+                  const checked =
+                    modal.selectedItems.find(
+                      (selectedItem) => selectedItem.id === item.id,
+                    ) !== undefined;
+                  setModal((prev) => {
+                    const selected = prev.selectedItems ?? [];
+                    return {
+                      ...prev,
+                      selectedItems: !checked
+                        ? [...selected, item]
+                        : selected.filter((i) => i.id !== item.id),
+                    };
+                  });
+                }}
+              >
+                <s-grid
+                  gridTemplateColumns="1fr auto"
+                  gap="base"
+                  alignItems="center"
+                >
+                  <s-stack direction="inline" gap="small" alignItems="center">
+                    <s-checkbox
+                      checked={
+                        modal.selectedItems.find(
+                          (selectedItem) => selectedItem.id === item.id,
+                        ) !== undefined
+                      }
+                      onInput={(e) => {
+                        e.stopPropagation(); // prevent bubbling to s-clickable
+
+                        const checked = e.currentTarget.checked;
+                        setModal((prev) => {
+                          const selected = prev.selectedItems ?? [];
+                          const isAlreadySelected = selected.some(
+                            (i) => i.id === item.id,
+                          );
+
+                          if (checked && !isAlreadySelected) {
+                            // only add if not already selected
+                            return {
+                              ...prev,
+                              selectedItems: [...selected, item],
+                            };
+                          }
+
+                          if (!checked && isAlreadySelected) {
+                            // remove if unchecked
+                            return {
+                              ...prev,
+                              selectedItems: selected.filter(
+                                (i) => i.id !== item.id,
+                              ),
+                            };
+                          }
+
+                          // no change needed
+                          return prev;
+                        });
+                      }}
+                    />
+                    <s-text>{index + 1}.</s-text>
+                    <s-thumbnail
+                      alt={`Thumbnail for ${item.name}`}
+                      src={
+                        (item.thumbnailFile?.url as string) ??
+                        "/image-placeholder.jpeg"
+                      }
+                    ></s-thumbnail>
+                    <s-heading>{item.name}</s-heading>
+                    {item.status && (
+                      <s-badge
+                        tone={
+                          (getToneForLabel(item.status as string) as Tone) ??
+                          "info"
+                        }
+                      >
+                        {capitalize(item.status as string)}
+                      </s-badge>
+                    )}
+                  </s-stack>
+                </s-grid>
+              </s-clickable>
+            ))}
+          </s-stack>
+        </s-stack>
+        <s-button
+          commandFor="remove-modal-settings"
+          slot="secondary-actions"
+          command="--hide"
+          onClick={() => handleReset()}
+        >
+          Cancel
+        </s-button>
+        <s-button
+          commandFor="remove-modal-settings"
+          slot="primary-action"
+          tone={ToneValue.Critical}
+          variant={ButtonVariant.Primary}
+          onClick={() =>
+            onSave(
+              modal.selectedItems,
+              modal.selectedPlan as PlanType,
+              modal.skuLimit,
+            )
+          }
+          command="--hide"
+        >
+          Remove
+        </s-button>
+      </s-modal>
+      <s-stack gap="large-500">
+        {renderPlans()}
+        <CustomConfiguratorForm />
+      </s-stack>
+    </PageLayout>
   );
 }

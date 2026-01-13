@@ -1,82 +1,207 @@
-import { BlockStack, Card, TextField } from "@shopify/polaris";
-import { CustomInlineError } from "app/components";
+import { ToneValue } from "app/constants/enums";
+import { CustomInlineError, Typography } from "app/components";
+import { CustomTextfieldProps } from "./types";
 import PhoneInput from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 
-interface CustomTextfieldProps {
-  label: string;
-  type?: 'text' | 'email' | 'number' | 'integer' | 'password' | 'search' | 'tel' | 'url' | 'date' | 'datetime-local' | 'month' | 'time' | 'week' | 'currency';
-  autoComplete?: string;
-  currentValue: string;
-  onChange: (value: string) => void;
-  error?: string;
-  insideCard?: boolean;
-  multiline?: number | undefined;
-}
-
-const CustomTextfield = ({
+const CustomTextfield: React.FC<CustomTextfieldProps> = ({
   label,
-  type,
-  autoComplete,
+  detail,
   currentValue,
+  required = false,
+  type = "text",
+  size = "base",
   onChange,
+  onInput,
   error,
-  multiline,
-  insideCard = false
-}: CustomTextfieldProps) => {
-
-  const renderTextfield = () => {
-    if (type === "tel") {
-      return (
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label
-            htmlFor={label.toLowerCase()}
-            style={{
-              marginBottom: "4px",
-              fontWeight: 500
-            }}
-          >
-            {label}
-          </label>
-          <BlockStack gap={'100'}>
-            <PhoneInput
-              id={label.toLowerCase()}
-              international
-              defaultCountry="SG"
-              value={currentValue}
-              onChange={(value) => onChange(value || "")}
-              autoComplete={autoComplete || "off"}
-            />
-            <CustomInlineError error={error} />
-          </BlockStack>
-        </div>
-      );
-    }
-
-    return (
-      <TextField
-        id={label.toLowerCase()}
-        name={label.toLowerCase()}
-        type={type || "text"}
-        label={label}
-        size="medium"
-        value={currentValue}
-        onChange={(value) => onChange(value)}
-        autoComplete={autoComplete || "off"}
-        multiline={multiline || false}
-        error={error}
-      />
-    );
+  icon,
+  min,
+  max,
+  suffix,
+  prefix,
+  inputMode,
+  placeholder,
+}) => {
+  const handleEvent = (e: any) => {
+    if (onChange) onChange(e.target.value);
+    else if (onInput) onInput(e.target.value);
   };
+
+  const renderLabel = () => (
+    <>
+      {label && (
+        <s-stack direction="inline">
+          <Typography type="heading" text={label} size="sm" />
+          {required && (
+            <Typography
+              type="heading"
+              text="*"
+              size="sm"
+              tone={ToneValue.Critical}
+              style={{ marginLeft: "0.2rem" }}
+            />
+          )}
+        </s-stack>
+      )}
+    </>
+  );
+
+  const renderField = (children: React.ReactNode) => (
+    <s-stack rowGap="small">
+      {renderLabel()}
+      {children}
+    </s-stack>
+  );
+
+  if (type === "number") {
+    return (
+      <>
+        {size === "small" ? (
+          <>
+            {renderField(
+              <s-stack rowGap="small">
+                <s-stack maxInlineSize="140px">
+                  <s-number-field
+                    required={required}
+                    value={currentValue}
+                    error={error}
+                    min={min}
+                    max={max}
+                    prefix={prefix}
+                    suffix={suffix}
+                    inputMode={inputMode}
+                    {...(onChange
+                      ? { onChange: handleEvent }
+                      : { onInput: handleEvent })}
+                    placeholder={placeholder}
+                  />
+                </s-stack>
+                <s-text color="subdued">{detail}</s-text>
+              </s-stack>,
+            )}
+          </>
+        ) : (
+          <>
+            {renderField(
+              <s-number-field
+                required={required}
+                value={currentValue}
+                error={error}
+                min={min}
+                max={max}
+                prefix={prefix}
+                suffix={suffix}
+                inputMode={inputMode}
+                {...(onChange
+                  ? { onChange: handleEvent }
+                  : { onInput: handleEvent })}
+                placeholder={placeholder}
+              />,
+            )}
+          </>
+        )}
+      </>
+    );
+  } else if (type === "email") {
+    return (
+      <>
+        {renderField(
+          <s-email-field
+            placeholder={placeholder}
+            value={currentValue}
+            error={error}
+            {...(onChange
+              ? { onChange: handleEvent }
+              : { onInput: handleEvent })}
+          />,
+        )}
+      </>
+    );
+  } else if (type === "textarea") {
+    return (
+      <>
+        {renderField(
+          <s-text-area
+            required={required}
+            error={error}
+            value={currentValue}
+            placeholder={placeholder}
+            rows={5}
+            {...(onChange
+              ? { onChange: handleEvent }
+              : { onInput: handleEvent })}
+          />,
+        )}
+      </>
+    );
+  } else if (type === "tel" && onChange) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: '0.7rem' }}>
+        <label
+          htmlFor={label?.toLowerCase()}
+          style={{
+            fontWeight: 500,
+            fontSize: "0.9rem",
+            color: 'black'
+          }}
+        >
+          {label}
+        </label>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+          <PhoneInput
+            id={label?.toLowerCase()}
+            international
+            defaultCountry="SG"
+            value={currentValue}
+            onChange={(value) => onChange(value || "")}
+          />
+          <CustomInlineError error={error} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
-      {insideCard ? (
-        <Card padding="800" roundedAbove="sm">
-          {renderTextfield()}
-        </Card>
+      {size === "small" ? (
+        <>
+          {renderField(
+            <s-stack rowGap="small">
+              <s-stack maxInlineSize="200px">
+                <s-text-field
+                  required={required}
+                  value={currentValue}
+                  {...(onChange
+                    ? { onChange: handleEvent }
+                    : { onInput: handleEvent })}
+                  prefix={prefix}
+                  suffix={suffix}
+                  icon={icon}
+                  placeholder={placeholder}
+                  error={error}
+                />
+              </s-stack>
+              <s-text color="subdued">{detail}</s-text>
+            </s-stack>,
+          )}
+        </>
       ) : (
-        renderTextfield()
+        <>
+          {renderField(
+            <s-text-field
+              required={required}
+              value={currentValue}
+              {...(onChange
+                ? { onChange: handleEvent }
+                : { onInput: handleEvent })}
+              prefix={prefix}
+              suffix={suffix}
+              icon={icon}
+              placeholder={placeholder}
+              error={error}
+            />,
+          )}
+        </>
       )}
       <style>
         {`

@@ -1,4 +1,4 @@
-import type { Product } from "app/components/product-visualiser/ConnectedProducts";
+import { Product } from "app/components/collection-visualiser/types";
 import type { NewModelFormType } from "app/models";
 
 export const generateNewModelEmail = ({
@@ -81,13 +81,15 @@ export const generateNewModelEmail = ({
           }
           .product-item img {
             width: 100px;
-            border-radius: 4px;
+            border-radius: 6px;
             margin-right: 16px;
+            flex-shrink: 0;
           }
-          .product-details {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
+          .product-title,
+          .product-vendor,
+          .product-button {
+            display: block;
+            margin-bottom: 8px;
           }
           .product-title {
             font-size: 16px;
@@ -144,11 +146,11 @@ export const generateNewModelEmail = ({
             ${(products as unknown as Product[]).map(
               (product: Product) => `
             <li class="product-item">
-              <img src="${product.thumbnail}" alt="${product.title}" />
+              <img src="${product.url}" alt="${product.title}" />
               <div class="product-details">
                 <div class="product-title">${product.title}</div>
                 <div class="product-vendor">${product.vendor}</div>
-                <a href="${product.onlineStorePreviewUrl}" class="product-button" target="_blank">View Product</a>
+                <a href="${product.onlineStorePreviewUrl}?variant=${product.id}" class="product-button" target="_blank">View Product</a>
               </div>
             </li>`
             )

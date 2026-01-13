@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 
-import { 
-  BlockStack, 
-  Card, 
-  Divider, 
-  Text 
-} from "@shopify/polaris";
+// import { 
+//   BlockStack, 
+//   Card, 
+//   Divider, 
+//   Text 
+// } from "@shopify/polaris";
 
 import { 
-  ARButton, 
+  // ARButton, 
   Footer, 
+  Typography, 
   VariantSelector, 
   VisualiserCarousel 
 } from "app/components";
@@ -69,12 +70,10 @@ const VisualiserPreview = ({ visualisers } : VisualiserPreviewProps) => {
   )
 
   return (
-    <Card>
-      <BlockStack align="center" gap='400'>
-        <Text as="h1" variant="headingMd" fontWeight="regular">
-          Preview
-        </Text>
-        <Divider />        
+    <s-section padding='base'>
+      <s-stack gap='large' paddingBlock="small" paddingInlineStart="small">
+        <Typography type="heading" text="Preview" size="base" />
+        <s-divider />        
         {!visualisers || visualisers.length === 0 
           ? <EmptyState/>
           : 
@@ -107,12 +106,14 @@ const VisualiserPreview = ({ visualisers } : VisualiserPreviewProps) => {
                 variant={selectorState.currentVariant}
                />
             }
-            <ARButton source={"https://cdn.shopify.com/3d/models/3f0b3d2b0c403488/Duck_2_.glb"} />
-            <Footer />
+            {/* <ARButton source={"https://cdn.shopify.com/3d/models/3f0b3d2b0c403488/Duck_2_.glb"} /> */}
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <Footer />
+            </div>
           </>
         }
-    </BlockStack>
-  </Card>
+    </s-stack>
+  </s-section>
   )
 }
 

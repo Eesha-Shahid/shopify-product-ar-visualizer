@@ -6,13 +6,22 @@ import {
 } from "app/utils";
 import { StandalonePageType } from "app/constants/enums";
 import { getProductList } from ".";
-import db from "../utils/db.server";
+import db from "../db.server";
 
 // Types
 import type { PageSettings } from "@prisma/client";
-import type { Product } from "app/components/product-visualiser/ConnectedProducts";
-import type { PageItem } from "app/components/collection-visualiser/connectedPages";
 import { HttpError } from "app/utils/error";
+import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
+import { IProduct } from "app/models";
+import { Product } from "app/components/collection-visualiser/types";
+
+export interface PageItem extends Omit<IProduct, 
+  'id' | 'thumbnail' | 'onlineStorePreviewUrl' | 'vendor'> {
+  id: number,
+  thumbnail?: string;
+  disabled?: boolean;
+  type: 'page' | 'product'
+};
 
 const getPageSettings = async (shop: string): Promise<Response> => {
   try {
@@ -93,13 +102,13 @@ const deletePageSettingsByID = async (
 };
 
 const getConnectedPages = async (
-  request: Request,
+  admin: AdminApiContext,
   shop: string,
   visualiserID: number,
 ): Promise<Response> => {
   try {
     const [productsResponse, pagesResponse] = await resolveAll([
-      getProductList(request),
+      getProductList(admin),
       getPageSettings(shop),
     ]);
 
@@ -107,24 +116,24 @@ const getConnectedPages = async (
     else if (pagesResponse.error) throw new Error(pagesResponse.error);
     if (!visualiserID) throw new HttpError("Missing visualiser ID", 400);
 
-    const products: Product[] = productsResponse.data;
-    const pages: PageSettings[] = pagesResponse.data;
+    const products: (Omit<Product, 'id'> & { id: number })[] = productsResponse.data;
+    const pages: (Omit<PageSettings, 'id'> & { id: number })[] = pagesResponse.data;
 
     const productGidSet = new Set(products.map((p) => p.id));
     const productPages = pages
       .filter(
         (page) =>
-          productGidSet.has(`gid://shopify/Product/${page.id}`) &&
+          productGidSet.has(Number(page.id)) &&
           page.collectionVisualiserId === visualiserID,
       )
       .map((page) => {
         const matchedProduct = products.find(
-          (prod) => prod.id === `gid://shopify/Product/${page.id}`,
+          (prod) => prod.id === Number(page.id),
         );
         return {
           id: page.id,
           title: page.title,
-          thumbnail: matchedProduct?.thumbnail || null,
+          url: matchedProduct?.url || null,
           disabled: false,
           type: "product" as const,
         };
@@ -143,7 +152,7 @@ const getConnectedPages = async (
         return {
           id: matched.id,
           title: matched.title,
-          thumbnail: null,
+          url: null,
           disabled: false,
           type: "page" as const,
         };
@@ -273,35 +282,35 @@ const updateConnectedPages = async (
 };
 
 const getAllPages = async (
-  request: Request,
+  admin: AdminApiContext,
   shop: string,
   visualiserID?: number,
 ): Promise<Response> => {
   try {
     const [productsResponse, pagesResponse] = await resolveAll([
-      getProductList(request),
+      getProductList(admin),
       getPageSettings(shop),
     ]);
 
     if (productsResponse.error) throw new Error(productsResponse.error);
     else if (pagesResponse.error) throw new Error(pagesResponse.error);
 
-    const products: Product[] = productsResponse.data;
+    const products: IProduct[] = productsResponse.data;
     const pages: PageSettings[] = pagesResponse.data;
 
     const productGidSet = new Set(products.map((p) => p.id));
     const pageGids = new Set(pages.map((p) => `gid://shopify/Product/${p.id}`));
 
     const matchedPages = pages
-      .filter((p) => productGidSet.has(`gid://shopify/Product/${p.id}`))
+      .filter((p) => productGidSet.has(Number(p.id)))
       .map((p) => {
         const matchedProduct = products.find(
-          (prod) => prod.id === `gid://shopify/Product/${p.id}`,
+          (prod) => prod.id === Number(p.id),
         );
         return {
           id: p.id,
           title: p.title,
-          thumbnail: matchedProduct?.thumbnail || null,
+          url: matchedProduct?.url || null,
           disabled: visualiserID
             ? p.collectionVisualiserId !== visualiserID
             : true,
@@ -310,11 +319,11 @@ const getAllPages = async (
       });
 
     const unmatchedProducts = products
-      .filter((p) => !pageGids.has(p.id))
+      .filter((p) => !pageGids.has(`gid://shopify/Product/${p.id}`))
       .map((p) => ({
-        id: Number(p.id.replace("gid://shopify/Product/", "")),
+        id: Number(p.id),
         title: p.title,
-        thumbnail: p.thumbnail || null,
+        url: p.url || null,
         disabled: false,
         type: "product" as const,
       }));
@@ -329,7 +338,7 @@ const getAllPages = async (
           ? {
               id: matched.id,
               title: matched.title,
-              thumbnail: null,
+              url: null,
               disabled: visualiserID
                 ? matched.collectionVisualiserId !== visualiserID
                 : true,
@@ -338,7 +347,7 @@ const getAllPages = async (
           : {
               id: index + 1,
               title: capitalize(type),
-              thumbnail: null,
+              url: null,
               disabled: false,
               type: "page" as const,
             };

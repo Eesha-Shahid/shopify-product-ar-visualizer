@@ -9,30 +9,84 @@ export const generateConfiguratorEmail = ({
   shop
 }: ConfiguratorFormType & { shop: string }) => {
   const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333; border-bottom: 2px solid #007cba; padding-bottom: 10px;">
-        New Custom Configurator Request
-      </h2>
-      
-      <div style="background-color: #f9f9f9; padding: 20px; border-radius: 5px; margin: 20px 0;">
-        <h3 style="color: #555; margin-top: 0;">Contact Information</h3>
-        <p><strong>Name:</strong> ${firstName} ${lastName}</p>
-        <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
-        <p><strong>Phone:</strong> <a href="tel:${phone}">${phone}</a></p>
-        <p><strong>Website:</strong> <a href="${shop}" target="_blank">${shop}</a></p>
-      </div>
+   <!DOCTYPE html>
+      <html lang="en">
+        <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+          <title>New Custom Configurator Request</title>
+          <style>
+            .info-box {
+              background-color: #e8eeee;
+              border: 1px solid #dce9e9;
+              border-radius: 8px;
+              padding: 20px;
+              margin: 30px 0;
+              box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            }
+            .info-box h3 {
+              margin-top: 0;
+              margin-bottom: 16px;
+              color: #0b3c4b;
+              font-size: 18px;
+              border-bottom: 1px solid #d0eaf1;
+              padding-bottom: 6px;
+            }
+            .info-row {
+              display: flex;
+              margin-bottom: 10px;
+              line-height: 1.5;
+            }
+            .label {
+              font-weight: 600;
+              min-width: 90px;
+              color: #333;
+            }
+            .value {
+              color: #444;
+              word-break: break-word;
+            }
+            a.value {
+              color: #0077aa;
+              text-decoration: none;
+            }
+            a.value:hover {
+              text-decoration: underline;
+            }
+          </style>
+        </head>
+        <body>
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2>🛍️ New 3D Model Request from ${firstName} ${lastName}</h2>
 
-      <div style="background-color: #fff; padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
-        <h3 style="color: #555; margin-top: 0;">Project Details</h3>
-        <p style="line-height: 1.6; white-space: pre-wrap;">${message}</p>
-      </div>
+            <div class="info-box">
+              <h3>📄 Request Details</h3>
+              <div class="info-row">
+                <span class="label">Shop:</span>
+                <a class="value" href="${shop}" target="_blank">${shop}</a>
+              </div>
+              <div class="info-row">
+                <span class="label">Email:</span>
+                <span class="value">${email}</span>
+              </div>
+              <div class="info-row">
+                <span class="label">Phone:</span>
+                <span class="value">${phone}</span>
+              </div>
+              <div class="info-row">
+                <span class="label">Message:</span>
+                <span class="value">${message}</span>
+              </div>
+            </div>
 
-      <div style="margin-top: 20px; padding: 15px; background-color: #e8f4f8; border-radius: 5px;">
-        <p style="margin: 0; font-size: 14px; color: #666;">
-          This request was submitted through the ShopXR Custom Configurator form on ${new Date().toLocaleDateString()}.
-        </p>
-      </div>
-    </div>
+            <div style="margin-top: 20px; padding: 15px; background-color: #e8f4f8; border-radius: 5px;">
+              <p style="margin: 0; font-size: 14px; color: #666;">
+                This request was submitted through the ShopXR Custom Configurator form on ${new Date().toLocaleDateString()}.
+              </p>
+            </div>
+          </div>
+        </body>
+      </html>
   `;
 
   const text = `

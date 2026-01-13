@@ -1,32 +1,24 @@
-import 'app/styles/common.css'
-
-interface CustomEmptyStateProps {
-  title: string | 'Nothing to show'
-}
-
-const CustomEmptyState = (props: CustomEmptyStateProps) => {
+const CustomEmptyState = ({ title, keyword }: { title?: string; keyword?: string }) => {
   return (
-    <div 
-      className='centered-container'
-      style={{
-        height: '400px', 
-        backgroundColor: '#f0f0f0',
-        borderRadius: '1rem',
-      }}
-      >
-      <div 
-        className='centered-container'
-        style={{ 
-          width: '100%', 
-          height: '100%', 
-          backgroundColor: '#f0f0f0',
-          borderRadius: '1rem',
-          color: '#666'
-        }}
-      >
-        {props.title}
-      </div>
-    </div>
+    <s-section accessibilityLabel="Empty state section">
+      <s-grid gap="base" justifyItems="center" paddingBlock="large-400">
+        {/* <s-box maxInlineSize="200px" maxBlockSize="200px">
+          <s-image
+            aspectRatio='1/1'
+            src="https://static.vecteezy.com/system/resources/thumbnails/007/746/382/small/drag-and-drop-add-document-file-button-concept-illustration-flat-design-eps10-modern-graphic-element-for-landing-page-empty-state-ui-infographic-icon-vector.jpg"
+            alt="A stylized graphic of four characters, each holding a puzzle piece"
+          />
+        </s-box> */}
+        <s-grid justifyItems="center" maxInlineSize="450px" gap="base">
+          <s-stack alignItems="center">
+            <s-heading>{title ?? `No ${keyword} found`}</s-heading>
+            <s-paragraph>
+              Try changing the filters or search items
+            </s-paragraph>
+          </s-stack>
+        </s-grid>
+      </s-grid>
+    </s-section>
   )
 }
 

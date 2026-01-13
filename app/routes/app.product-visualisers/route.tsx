@@ -1,59 +1,168 @@
 import { useEffect, useState } from "react";
-
 import {
   useLoaderData,
   useNavigate,
   useRouteLoaderData,
-} from "@remix-run/react";
-
-import { Page, Text, Link, Box } from "@shopify/polaris";
-
-import { CustomModal, InlineBanner, CustomTable } from "app/components";
-
+  LoaderFunctionArgs,
+} from "react-router";
 import {
-  getVisualiserSkuLimit,
+  CustomEmptyState,
+  CustomTabs,
+  InlineBanner,
+  PageLayout,
+  Typography,
+} from "app/components";
+import {
   prepareFailedResponse,
-  prepareSuccessResponse,
   resolveAll,
+  capitalize,
+  getToneForLabel,
+  getVisualiserSkuLimit,
 } from "app/utils";
 import { getProductVisualisers } from "app/api";
-import { ToneValue } from "app/constants/enums";
+import { ToneValue, StatusType } from "app/constants/enums";
 import { authenticate } from "app/shopify.server";
+import { tableLabels } from "app/constants";
 
 // Types
 import type { IProductVisualiser, IRootData } from "app/models";
-import type { ResponsePayload } from 'app/utils';
-import type { LoaderFunctionArgs } from "@remix-run/node";
 
-export const loader = async({ request }: LoaderFunctionArgs) => {
+export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const { session } = await authenticate.admin(request);
-    const [ response ] = await resolveAll([getProductVisualisers(session.shop)]);
+    const [response] = await resolveAll([getProductVisualisers(session.shop)]);
     if (response.error) throw new Error(response.error);
-    return prepareSuccessResponse(
-      { visualisers: response.data },
-      "Fetched Product Visualisers Data Successfully",
-    );
+    return { visualisers: response.data };
   } catch (error) {
     return prepareFailedResponse(
       error,
       "Failed to Fetch Product Visualisers Data",
     );
   }
-}
+};
 
-export default function ProductVisualisersList() {
+export default function ProductVisualisersRoute() {
   const navigate = useNavigate();
   const { currentPlan } = useRouteLoaderData("routes/app") as IRootData;
-  const { data } = useLoaderData<ResponsePayload<{ visualisers: IProductVisualiser[] }>>();
-  const { visualisers } = data;
   const [modalVisibility, setModalVisibility] = useState<boolean>(false);
+  const { visualisers } = useLoaderData<{
+    visualisers: IProductVisualiser[];
+  }>();
+  const [filterValue, setFilterValue] =
+    useState<keyof typeof tableLabels>("ALL");
+
+  // FILTERING
+  const filteredVisualisers = [...visualisers].filter((v) => {
+    if (filterValue === "ALL") return true;
+    if (filterValue === "ACTIVE") return v.status === StatusType.Active;
+    if (filterValue === "DRAFT") return v.status === StatusType.Draft;
+    if (filterValue === "ARCHIVED") return v.status === StatusType.Archived;
+    return true;
+  });
+
+  useEffect(() => {
+    if (modalVisibility) {
+      const openBtn = document.getElementById("open-error-modal") as any;
+      openBtn?.click();
+    }
+  }, [modalVisibility]);
+
+  const renderModal = () => (
+    <>
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-error-modal"
+          commandFor="error-modal"
+          command="--show"
+        />
+      </div>
+      <s-modal id="error-modal" heading="Maximum Visualisers Limit Reached">
+        <InlineBanner
+          message={
+            <s-stack>
+              <Typography
+                type="paragraph"
+                size="sm"
+                text="You have reached the limit of product visualisers for your current plan."
+              />
+              <Typography
+                type="paragraph"
+                size="sm"
+                text={
+                  <>
+                    If you need more visualisers, please consider {""}
+                    <s-link href="/app/plans">upgrading your plan</s-link>.
+                  </>
+                }
+              />
+            </s-stack>
+          }
+          tone={ToneValue.Critical}
+        />
+      </s-modal>
+    </>
+  );
+
+  const renderTable = () => (
+    <s-section padding="none">
+      <s-table>
+        <s-grid slot="filters" gap="small-200" gridTemplateColumns="1fr auto">
+          <CustomTabs
+            interestFor="table"
+            currentValue={filterValue}
+            onChange={(value) =>
+              setFilterValue(value as keyof typeof tableLabels)
+            }
+            options={Object.entries(tableLabels).map(([key, item]) => ({
+              label: capitalize(item.label),
+              value: key,
+            }))}
+          />
+        </s-grid>
+
+        {/* Table Headers */}
+        <s-table-header-row>
+          <s-table-header listSlot="primary">Name</s-table-header>
+          <s-table-header>Status</s-table-header>
+          <s-table-header>Linked Products</s-table-header>
+        </s-table-header-row>
+
+        <s-table-body>
+          {filteredVisualisers.map((visualiser) => (
+            <s-table-row key={visualiser.id}>
+              <s-table-cell>
+                <s-clickable href={`/app/product-visualiser/${visualiser.id}`}>
+                  <s-text>{visualiser.name}</s-text>
+                </s-clickable>
+              </s-table-cell>
+              <s-table-cell>
+                <s-badge
+                  color="base"
+                  tone={
+                    (getToneForLabel(
+                      visualiser.status as string,
+                    ) as `${ToneValue}`) ?? "info"
+                  }
+                >
+                  {capitalize(visualiser.status)}
+                </s-badge>
+              </s-table-cell>
+              <s-table-cell>{visualiser.connectedProducts.length}</s-table-cell>
+            </s-table-row>
+          ))}
+        </s-table-body>
+      </s-table>
+      {filteredVisualisers.length === 0 && (
+        <CustomEmptyState keyword="product visualisers" />
+      )}
+    </s-section>
+  );
 
   const actions = {
     primary: {
-      content: "Create New Product Visualiser",
-      accessibilityLabel: "Create New Product Visualiser action label",
-      onAction: () => {
+      content: "Create New Product Visualsser",
+      accessibilityLabel: "Create New Product Visualiser",
+      onClick: () => {
         const skuLimit = currentPlan ? getVisualiserSkuLimit(currentPlan) : 1;
         if (skuLimit && skuLimit !== -1 && visualisers.length >= skuLimit) {
           setModalVisibility(true);
@@ -62,68 +171,15 @@ export default function ProductVisualisersList() {
         navigate("/app/create-product-visualiser");
       },
     },
-    cancel: {
-      onAction: () => {},
-      disabled: false,
-      loading: false,
-    },
   };
-
-  const renderModal = () => {
-    return (
-      <CustomModal
-        content={{
-          title: "Maximum Visualisers Limit Reached",
-        }}
-        modal={{
-          open: modalVisibility,
-          setModal: () => setModalVisibility(false),
-        }}
-      >
-        <Box paddingInline="400" paddingBlockStart="400">
-          <InlineBanner
-            message={`You have reached the limit of product visualisers for your current plan.`}
-            tone={ToneValue.Critical}
-          >
-            <Text variant="bodyMd" as="p">
-              If you need more visualisers, please consider {""}
-              <Link removeUnderline url="/app/plans">
-                upgrading your plan
-              </Link>
-              .
-            </Text>
-          </InlineBanner>
-        </Box>
-      </CustomModal>
-    );
-  };
-
-  const renderTable = () => (
-    <CustomTable
-      includeFilters
-      data={visualisers}
-      resourceName={{
-        singular: "product visualiser",
-        plural: "product visualisers",
-      }}
-      columns={[{ title: "Linked Products", key: "connectedProducts" }]}
-      renderers={{
-        connectedProducts: (value: any[]) =>
-          Array.isArray(value) ? value.length : "-",
-      }}
-      primaryRoute={"product-visualiser"}
-      actions={actions}
-    />
-  );
 
   return (
-    <Page
-      fullWidth
+    <PageLayout
       title="3D & AR Product Visualisers"
       primaryAction={actions.primary}
     >
       {renderModal()}
       {renderTable()}
-    </Page>
+    </PageLayout>
   );
 }

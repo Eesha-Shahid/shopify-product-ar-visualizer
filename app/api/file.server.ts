@@ -1,13 +1,13 @@
 import { deleteFromStorage, uploadToStorage } from ".";
 import { prepareFailedResponse, prepareSuccessResponse, resolveAll } from "app/utils";
-import db from 'app/utils/db.server';
+import db from 'app/db.server';
 import { HttpError } from "app/utils/error";
 
 // Types
 import type { FileUploadType } from "app/constants/enums";
-import type { AdminApiContextWithoutRest } from "node_modules/@shopify/shopify-app-remix/dist/ts/server/clients";
+import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 
-const uploadFile = async(admin: AdminApiContextWithoutRest, file: File | null, alt: string, uploadType: FileUploadType) => {
+const uploadFile = async(admin: AdminApiContext, file: File | null, alt: string, uploadType: FileUploadType) => {
   try {
     if (!file) {
       throw new HttpError('You can not upload an empty file', 400)
@@ -30,7 +30,7 @@ const uploadFile = async(admin: AdminApiContextWithoutRest, file: File | null, a
 }
 
 const deleteFiles = async (
-  admin: AdminApiContextWithoutRest,
+  admin: AdminApiContext,
   files: string[],
   options: { deleteFromDb?: boolean; deleteFromStorage?: boolean } = { deleteFromDb: true, deleteFromStorage: true }
 ): Promise<Response> => {
