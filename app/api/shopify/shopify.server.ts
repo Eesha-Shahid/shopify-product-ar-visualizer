@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import { resourceTypeMap, mimeTypesMap, contentTypeMap } from "app/constants";
-import { FileUploadStatus, type FileUploadType } from "app/constants/enums";
+import { FileUploadStatus, FileUploadType } from "app/constants/enums";
 import {
   prepareFailedResponse,
   prepareSuccessResponse,
@@ -11,13 +11,13 @@ import { GET_FILE } from "./query";
 import { HttpError } from "app/utils/error";
 import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 
-const stagedUploadsCreate = async(
+const stagedUploadsCreate = async (
   admin: any,
   file: { name: any; type: any; size: any },
   input: { resourceType: string; mimeType: string },
 ) => {
   try {
-    const [ response ] = await resolveAll([
+    const [response] = await resolveAll([
       admin.graphql(STAGED_UPLOADS_CREATE, {
         variables: {
           input: [
@@ -53,7 +53,7 @@ const stagedUploadsCreate = async(
     }
     return prepareFailedResponse(error, "Failed to Create Staged Upload");
   }
-}
+};
 
 const uploadToStagedTarget = async (
   target: {
@@ -78,7 +78,7 @@ const uploadToStagedTarget = async (
     });
 
     if (!response.ok) {
-      throw new HttpError(response.statusText, response.status)
+      throw new HttpError(response.statusText, response.status);
     }
     return prepareSuccessResponse(null, "Uploaded to Shopify Successully");
   } catch (error: any) {
@@ -96,7 +96,7 @@ const registerAsset = async (
   contentType: string,
 ): Promise<Response> => {
   try {
-    const [ response ] = await resolveAll([
+    const [response] = await resolveAll([
       admin.graphql(FILE_CREATE, {
         variables: {
           files: {
@@ -138,7 +138,7 @@ const fetchFile = async (
   }
 
   try {
-    const [ response ] = await resolveAll([ admin.graphql(GET_FILE(fileID)) ]);
+    const [response] = await resolveAll([admin.graphql(GET_FILE(fileID))]);
     const { node } = response.data;
 
     if (!node) {
@@ -174,6 +174,7 @@ const fetchFile = async (
 const fileStatusPoll = async (
   admin: any,
   fileId: string,
+  fileType: "image" | "model",
   interval: number = 1000,
   maxAttempts: number = 30,
 ): Promise<any> => {
@@ -182,17 +183,20 @@ const fileStatusPoll = async (
     const fileResponse = await fetchFile(admin, fileId, "status");
     const fileObj = await fileResponse.json();
     const { status } = fileObj.data;
+    console.log({ status });
     if (status === FileUploadStatus.FAILED) {
-      return prepareFailedResponse("File Failed to Upload", "File Status Failed")
-    }
-    else if (status === FileUploadStatus.READY) {
+      return prepareFailedResponse(
+        "File Failed to Upload",
+        "File Status Failed",
+      );
+    } else if (status === FileUploadStatus.READY) {
       return prepareSuccessResponse(status, "File Status Ready");
     }
     await new Promise((resolve) => setTimeout(resolve, interval));
     attempts++;
   }
   return prepareFailedResponse(
-    "File did not become ready in time",
+    `Failed to process ${fileType} file`,
     "File Status Polling Timeout",
   );
 };
@@ -210,11 +214,13 @@ const uploadToStorage = async (
 
     if (file) {
       if (!(file instanceof File)) {
-        throw new HttpError("Invalid File", 400)
+        throw new HttpError("Invalid File", 400);
       }
     } else {
-      throw new HttpError("No File to Upload", 400)
+      throw new HttpError("No File to Upload", 400);
     }
+
+    console.log({ file });
 
     const config = {
       resourceType: resourceTypeMap[uploadType],
@@ -229,35 +235,44 @@ const uploadToStorage = async (
     });
     const stagedTarget = await stagedResponse.json();
     if (stagedTarget.error) {
-      throw new Error(stagedTarget.error)
+      throw new Error(stagedTarget.error);
     }
 
-    // Stage 2 - Upload file to target URL      
+    // Stage 2 - Upload file to target URL
     const uploadResponse = await uploadToStagedTarget(stagedTarget.data, file);
     const uploadFile = await uploadResponse.json();
     if (uploadFile.error) {
-      throw new Error(uploadFile.error)
+      throw new Error(uploadFile.error);
     }
 
     // Stage 3 - Register file asset for the staged target
-    const registeredResponse = await registerAsset(admin, stagedTarget.data.resourceUrl, alt, config.contentType);
+    const registeredResponse = await registerAsset(
+      admin,
+      stagedTarget.data.resourceUrl,
+      alt,
+      config.contentType,
+    );
     const registeredFile = await registeredResponse.json();
     if (registeredFile.error) {
-      throw new Error(registeredFile.error)
+      throw new Error(registeredFile.error);
     }
 
     // Stage 4 - Wait for file to turn "UPLOADED" → "READY"
-    const statusResponse = await fileStatusPoll(admin, registeredFile.data.id);
+    const statusResponse = await fileStatusPoll(
+      admin,
+      registeredFile.data.id,
+      uploadType === FileUploadType.Image ? "image" : "model",
+    );
     const status = await statusResponse.json();
     if (status.error) {
-      throw new Error(status.error)
+      throw new Error(status.error);
     }
 
     // Stage 5 - Fetch the file url from Shopify
     const readyResponse = await fetchFile(admin, registeredFile.data.id, "url");
     const readyFile = await readyResponse.json();
     if (readyFile.error) {
-      throw new Error(readyFile.error)
+      throw new Error(readyFile.error);
     }
 
     return prepareSuccessResponse(
@@ -277,7 +292,6 @@ const deleteFromStorage = async (
   files: string[],
 ): Promise<Response> => {
   try {
-
     await admin.graphql(FILE_DELETE, { variables: { fileIds: files } });
     return prepareSuccessResponse(
       null,

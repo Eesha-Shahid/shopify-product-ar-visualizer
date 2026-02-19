@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Product } from "@shopify/app-bridge-react";
 import {
   StatusType,
@@ -17,6 +17,7 @@ import {
   useSubmit,
   useActionData,
   redirect,
+  useBeforeUnload,
 } from "react-router";
 import {
   deleteProductVisualiser,
@@ -82,8 +83,7 @@ export const action: ActionFunction = async ({ request, params }) => {
     }
 
     switch (formData.get("formAction")) {
-
-      case "delete-visualiser":
+      case "delete":
         const [deleteResponse] = await resolveAll([
           deleteProductVisualiser(admin, session.shop, numericId),
         ]);
@@ -164,7 +164,7 @@ export const action: ActionFunction = async ({ request, params }) => {
         if (visualiserResponse.error) throw new Error(visualiserResponse.error);
         else if (connectedProductResponse.error)
           throw new Error(connectedProductResponse.error);
-        return redirect("/app/product-visualisers");
+        return { success: true, message: visualiserResponse?.message };
       }
     }
   } catch (error) {
@@ -172,7 +172,7 @@ export const action: ActionFunction = async ({ request, params }) => {
       return prepareFailedResponse(error.message, null, error.status);
     }
     switch (formData.get("formAction")) {
-      case "delete-visualiser":
+      case "delete":
         return prepareFailedResponse(
           error,
           "Failed to Delete Product Visualiser",
@@ -191,6 +191,11 @@ export default function ProductVisualiser() {
   const navigation = useNavigation();
   const navigate = useNavigate();
   const isSubmitting = navigation.state === "submitting";
+  const isSaving =
+    isSubmitting && navigation.formData?.get("formAction") === "save";
+  const isDeleting =
+    isSubmitting && navigation.formData?.get("formAction") === "delete";
+
   const actionData = useActionData();
   const { productVisualiser, products, connectedProducts } = useLoaderData<{
     productVisualiser: IProductVisualiser;
@@ -239,8 +244,19 @@ export default function ProductVisualiser() {
       content: null,
       visible: false,
     },
-    isDirty: false,
-    leaveDirty: false,
+  });
+
+  const isDirty = useMemo(
+    () => JSON.stringify(editedData) !== JSON.stringify(state.initialData),
+    [editedData, state.initialData],
+  );
+
+  // Warn on browser unload
+  useBeforeUnload((event) => {
+    if (isDirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
   });
 
   const handleChange = useCallback(
@@ -268,6 +284,13 @@ export default function ProductVisualiser() {
     const validation = ProductVisualiserSchema.safeParse(editedData);
     if (!validation.success) {
       handleChange(validation, "validation");
+      shopify.toast.show(
+        "Couldn’t save. Please fix the errors on the page and try again.",
+        {
+          duration: 3000,
+          isError: true,
+        },
+      );
       return;
     }
 
@@ -283,6 +306,7 @@ export default function ProductVisualiser() {
     } = editedData;
 
     const formData = new FormData();
+    formData.append("formAction", "save");
     formData.append("name", name);
     formData.append("metricUnit", metricUnit);
     formData.append("imperialUnit", imperialUnit);
@@ -372,12 +396,37 @@ export default function ProductVisualiser() {
 
   const handleDelete = () => {
     const formData = new FormData();
-    formData.append("formAction", "delete-visualiser");
+    formData.append("formAction", "delete");
     submit(formData, { method: "post", encType: "multipart/form-data" });
   };
 
+  const handleDiscard = () => {
+    if (isDirty) {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
+    } else {
+      navigate("/app/product-visualisers");
+    }
+  };
+
   useEffect(() => {
-    if (actionData?.error) {
+    if (actionData?.success) {
+      shopify.toast.show(actionData.message, {
+        duration: 3000,
+      });
+      setState((prev) => ({
+        ...prev,
+        initialData: editedData,
+      }));
+    }
+    else if (actionData?.error) {
+      shopify.toast.show(
+        "Couldn’t save. Please fix the errors on the page and try again.",
+        {
+          duration: 3000,
+          isError: true,
+        },
+      );
       handleChange(
         {
           content: actionData.error as string,
@@ -389,8 +438,8 @@ export default function ProductVisualiser() {
       const timeout = setTimeout(() => {
         handleChange(
           {
-            content: actionData.error as string,
-            visible: true,
+            content: null,
+            visible: false,
           },
           "bannerState",
         );
@@ -399,32 +448,6 @@ export default function ProductVisualiser() {
       return () => clearTimeout(timeout);
     }
   }, [actionData]);
-
-  const UnsavedModal = () => (
-    <s-modal id="unsaved-modal" heading="Unsaved Changes">
-      <s-text>
-        You have unsaved changes. If you leave now, your changes will be lost.
-        Are you sure you want to continue without saving?
-      </s-text>
-      <s-button
-        slot="secondary-actions"
-        commandFor="unsaved-modal"
-        command="--hide"
-      >
-        Cancel
-      </s-button>
-      <s-button
-        slot="primary-action"
-        variant={ButtonVariant.Primary}
-        tone={ToneValue.Critical}
-        commandFor="unsaved-modal"
-        command="--hide"
-        onClick={() => navigate("/app/product-visualisers")}
-      >
-        Leave
-      </s-button>
-    </s-modal>
-  );
 
   const DeleteModal = () => (
     <s-modal id="delete-modal" heading={`Delete Product Visualiser`}>
@@ -455,20 +478,22 @@ export default function ProductVisualiser() {
       accessibilityLabel: "Save action label",
       onClick: handleSubmit,
       loading: isSubmitting,
+      disabled: !isDirty || isDeleting,
     },
     secondary: [
       {
         content: "Discard",
         accessibilityLabel: "Discard action label",
-        commandFor: "unsaved-modal",
-        command: "--show" as "--show",
+        onClick: () => handleDiscard(),
+        disabled:  isSaving || isDeleting,
       },
       {
         content: "Delete ",
         tone: ToneValue.Critical as "critical",
         accessibilityLabel: "Delete action label",
         commandFor: "delete-modal",
-        loading: isSubmitting,
+        loading: isDeleting,
+        disabled: isSaving
       },
     ],
   };
@@ -478,6 +503,7 @@ export default function ProductVisualiser() {
   return (
     <PageLayout
       title="3D & AR Product Visualisers"
+      showFooterPrimaryAction
       primaryAction={actions.primary}
       secondaryAction={actions.secondary}
     >
@@ -493,8 +519,37 @@ export default function ProductVisualiser() {
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
       />
-      <UnsavedModal />
       <DeleteModal />
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-unsaved-modal"
+          commandFor="unsaved-modal-settings"
+          command="--show"
+        />
+      </div>
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+        <s-text>
+          You have unsaved changes. If you leave now, your changes will be lost.
+          Are you sure you want to continue without saving?
+        </s-text>
+        <s-button
+          slot="secondary-actions"
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Cancel
+        </s-button>
+        <s-button
+          slot="primary-action"
+          tone={ToneValue.Critical}
+          variant={ButtonVariant.Primary}
+          onClick={() => navigate("/app/product-visualisers")}
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Leave
+        </s-button>
+      </s-modal>
     </PageLayout>
   );
 }

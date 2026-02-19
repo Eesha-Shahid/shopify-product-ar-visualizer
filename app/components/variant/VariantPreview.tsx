@@ -6,7 +6,7 @@ import {
   VariantSelector,
 } from "app/components";
 import { getFileUrl } from "app/utils";
-import type { ImperialUnit, MetricUnit } from "app/constants/enums";
+import { IconType, ImperialUnit, MetricUnit } from "app/constants/enums";
 import type { IVariant } from "app/models";
 
 declare global {
@@ -37,7 +37,7 @@ export const VariantPreview = ({
   variants,
   currentUnit,
 }: {
-  variants: IVariant[];
+  variants: (IVariant & { iconType: IconType })[];
   currentUnit: {
     metric: MetricUnit;
     imperial: ImperialUnit;
@@ -86,7 +86,7 @@ export const VariantPreview = ({
                 options={variants.map((v, index) => ({
                   label: v.name.trim() !== "" ? v.name : `Unknown [${index}]`,
                   value: index,
-                  colour: v.iconFile?.url ? null : v.iconColour,
+                  colour: v.iconType === IconType.SelectColour ? v.iconColour : null,
                 }))}
                 selected={selectedIndex}
                 disabled={variants.length === 0}

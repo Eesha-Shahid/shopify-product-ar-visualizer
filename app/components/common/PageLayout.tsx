@@ -8,16 +8,34 @@ const PageLayout = ({
   secondaryAction,
   actionsRender,
   children,
+  showFooterPrimaryAction,
 }: PageLayoutProps) => {
   const secondaryActionsArray = Array.isArray(secondaryAction)
     ? secondaryAction
     : secondaryAction
     ? [secondaryAction]
     : [];
+
+  const renderPrimaryAction = () => {
+    return (
+      primaryAction && (
+        <s-button
+          href={primaryAction.href}
+          onClick={() => primaryAction.onClick?.()}
+          accessibilityLabel={primaryAction.accessibilityLabel}
+          loading={primaryAction.loading}
+          variant={ButtonVariant.Primary}
+          disabled={primaryAction.disabled}
+        >
+          {primaryAction.content}
+        </s-button>
+      )
+    );
+  };
     
   return (
     <s-page heading={title} inlineSize={PageSize.Large}>
-      <s-stack rowGap="base">
+      <s-stack rowGap="base" paddingBlockEnd="large-500">
         {/* Header */}
         <s-stack
           direction="inline"
@@ -41,6 +59,7 @@ const PageLayout = ({
                   onClick={() => action.onClick?.()}
                   accessibilityLabel={action.accessibilityLabel}
                   loading={action.loading}
+                  disabled={action.disabled}
                   variant={
                     action.tone === "critical"
                       ? ButtonVariant.Primary
@@ -51,23 +70,24 @@ const PageLayout = ({
                 </s-button>
               ))}
 
-              {primaryAction && (
-                <s-button
-                  href={primaryAction.href}
-                  onClick={() => primaryAction.onClick?.()}
-                  accessibilityLabel={primaryAction.accessibilityLabel}
-                  loading={primaryAction.loading}
-                  variant={ButtonVariant.Primary}
-                >
-                  {primaryAction.content}
-                </s-button>
-              )}
+              {renderPrimaryAction()}
             </s-stack>
           )}
         </s-stack>
 
         {/* Page Content */}
         {children}
+
+        {/* Footer */}
+        {showFooterPrimaryAction && primaryAction && (
+          <s-stack
+            direction="inline"
+            justifyContent="end"
+            paddingBlockStart="large-400"
+          >
+            {renderPrimaryAction()}
+          </s-stack>
+        )}
       </s-stack>
     </s-page>
   );

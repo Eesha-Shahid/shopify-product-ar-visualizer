@@ -136,7 +136,7 @@ export default function Settings() {
   )
 
   const renderButtonSettings = () => (
-    <s-stack rowGap='small-200'>
+    <s-stack rowGap="large-100">
       <CustomColorPicker
         label="Background Color"
         color={formState.buttonBgColor}
@@ -166,12 +166,13 @@ export default function Settings() {
   return (
     <PageLayout
       title="Settings"
+      showFooterPrimaryAction
       primaryAction={{
-      content: "Save",
-      accessibilityLabel: "Save action label",
-      onClick: handleSubmit,
-      loading: isLoading,
-    }}
+        content: "Save",
+        accessibilityLabel: "Save action label",
+        onClick: handleSubmit,
+        loading: isLoading,
+      }}
     >
       <Form>
         <s-stack rowGap='large-200'>

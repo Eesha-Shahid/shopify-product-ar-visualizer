@@ -7,7 +7,12 @@ import {
   CustomTextfield,
   Typography,
 } from "app/components";
-import { AcceptedFileType, ButtonVariant, IconType, ToneValue } from "app/constants/enums";
+import {
+  AcceptedFileType,
+  ButtonVariant,
+  IconType,
+  ToneValue,
+} from "app/constants/enums";
 import { IVariant } from "app/models";
 import { getFileUrl } from "app/utils";
 
@@ -57,12 +62,24 @@ const VariantList = (props: VariantListProps) => {
           value: value,
         }))}
         currentValue={item.iconType}
-        onChange={(value) => onChange({ iconType: value as IconType })}
+        onChange={(value) => {
+          onChange({ iconType: value as IconType })
+          if (value === IconType.SelectColour) {
+            onChange({ iconFile: { id: null, url: null }, iconColour: "#ffffff" })
+          }
+          else {
+            onChange({ iconColour: undefined })
+          }
+        }}
       />
       <s-box paddingBlockStart="base">
         {item.iconType === IconType.UploadImage ? (
           <CustomDropZone
-            acceptedTypes={[AcceptedFileType.PNG, AcceptedFileType.JPEG]}
+            acceptedTypes={[
+              AcceptedFileType.PNG,
+              AcceptedFileType.JPEG,
+              AcceptedFileType.WEBP,
+            ]}
             value={item.iconFile ? (item.iconFile.url as string) : undefined}
             onChange={(file) =>
               onChange({ iconFile: { id: null, url: file as File } })
@@ -179,23 +196,23 @@ const VariantList = (props: VariantListProps) => {
           alignItems="center"
         >
           <s-heading>{index + 1}.</s-heading>
-          {item.iconType === IconType.UploadImage ?
+          {item.iconType === IconType.UploadImage ? (
             <s-thumbnail
               alt={`Thumbnail for ${item.name}`}
               src={getFileUrl(item.iconFile) ?? "/image-placeholder.jpeg"}
             />
-            :
+          ) : (
             <div
               style={{
-                width: '57px',
-                height: '57px',
-                borderRadius: '0.5rem',
-                marginLeft: '2px',
+                width: "57px",
+                height: "57px",
+                borderRadius: "0.5rem",
+                marginLeft: "2px",
                 backgroundColor: item.iconColour,
-                border: '1px solid #dddcdcff',
+                border: "1px solid #dddcdcff",
               }}
             />
-          }
+          )}
           <s-text color={item.name.trim() === "" ? "subdued" : "base"}>
             {item.name.trim() === "" ? "No Name" : item.name}
           </s-text>

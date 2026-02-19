@@ -120,6 +120,7 @@ export const EXTENSION_TO_MIME: Record<string, AcceptedFileType> = {
   jpg: AcceptedFileType.JPEG,
   jpeg: AcceptedFileType.JPEG,
   png: AcceptedFileType.PNG,
+  webp: AcceptedFileType.WEBP,
   glb: AcceptedFileType.GLB,
   gltf: AcceptedFileType.GLTF,
   usdz: AcceptedFileType.USDZ,
@@ -129,6 +130,7 @@ export const EXTENSION_TO_MIME: Record<string, AcceptedFileType> = {
 export const MIME_TO_EXTENSIONS: Record<AcceptedFileType, string[]> = {
   [AcceptedFileType.JPEG]: ["jpg", "jpeg"],
   [AcceptedFileType.PNG]: ["png"],
+  [AcceptedFileType.WEBP]: ["webp"],
   [AcceptedFileType.GLB]: ["glb"],
   [AcceptedFileType.GLTF]: ["gltf"],
   [AcceptedFileType.USDZ]: ["usdz"],

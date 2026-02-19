@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useFetcher, useLoaderData, useNavigate } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 
 import {
   disableProductVisualisers,
@@ -28,7 +28,11 @@ import { HttpError } from "app/utils/error";
 
 // Types
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import type { ConfiguratorFormType, IProductVisualiser, Tone } from "app/models";
+import type {
+  ConfiguratorFormType,
+  IProductVisualiser,
+  Tone,
+} from "app/models";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
@@ -111,7 +115,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           );
           if (reauthUrl) {
             return new Response(
-              JSON.stringify({ confirmationUrl: reauthUrl }),
+              JSON.stringify({ confirmationUrl: reauthUrl, plan: data.plan }),
               {
                 headers: { "Content-Type": "application/json" },
               },
@@ -125,10 +129,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 };
 
+interface PlanMapItem {
+  id: number;
+  key: PlanType;
+  confirmationUrl: string | null;
+  isCurrent: boolean;
+  price: number;
+  features: string[];
+  period: string;
+  featuredText?: string;
+}
+
 export default function Plans() {
-  const fetcher = useFetcher<{ confirmationUrl?: string }>();
-  const confirmationUrl = fetcher.data?.confirmationUrl;
-  const navigate = useNavigate();
+  const fetcher = useFetcher<{ confirmationUrl?: string; plan?: PlanType }>();
   const { currentPlan, productVisualisers } = useLoaderData<{
     currentPlan: string | null;
     productVisualisers: IProductVisualiser[];
@@ -156,6 +169,51 @@ export default function Plans() {
     error: string | undefined;
   }>(initialModalState);
 
+  const [planMap, setPlanMap] = useState<PlanMapItem[]>([
+    {
+      id: 1,
+      key: PlanType.STARTER_PLAN,
+      confirmationUrl: null,
+      isCurrent: currentPlan === null,
+      price: planDetails[PlanType.STARTER_PLAN].price,
+      features: planDetails[PlanType.STARTER_PLAN].features,
+      period: planDetails[PlanType.STARTER_PLAN].period,
+      featuredText: planDetails[PlanType.STARTER_PLAN].featuredText,
+    },
+    {
+      id: 2,
+      key: PlanType.BASIC_PLAN,
+      confirmationUrl: null,
+      isCurrent: currentPlan === PlanType.BASIC_PLAN,
+      price: planDetails[PlanType.BASIC_PLAN].price,
+      features: planDetails[PlanType.BASIC_PLAN].features,
+      period: planDetails[PlanType.BASIC_PLAN].period,
+      featuredText: planDetails[PlanType.BASIC_PLAN].featuredText,
+    },
+    {
+      id: 3,
+      key: PlanType.PRO_PLAN,
+      confirmationUrl: null,
+      isCurrent: currentPlan === PlanType.PRO_PLAN,
+      price: planDetails[PlanType.PRO_PLAN].price,
+      features: planDetails[PlanType.PRO_PLAN].features,
+      period: planDetails[PlanType.PRO_PLAN].period,
+      featuredText: planDetails[PlanType.PRO_PLAN].featuredText,
+    },
+    {
+      id: 4,
+      key: PlanType.ADVANCED_PLAN,
+      confirmationUrl: null,
+      isCurrent: currentPlan === PlanType.ADVANCED_PLAN,
+      price: planDetails[PlanType.ADVANCED_PLAN].price,
+      features: planDetails[PlanType.ADVANCED_PLAN].features,
+      period: planDetails[PlanType.ADVANCED_PLAN].period,
+      featuredText: planDetails[PlanType.ADVANCED_PLAN].featuredText,
+    },
+  ]);
+
+  console.log({ planMap, currentPlan })
+
   const handleChange = useCallback((value: unknown, fieldName: string) => {
     setModal((prev) => ({ ...prev, [fieldName]: value }));
   }, []);
@@ -163,6 +221,15 @@ export default function Plans() {
   const handleReset = useCallback(() => {
     setModal(initialModalState);
   }, []);
+
+  const updatePlan = useCallback(
+    (key: PlanType, patch: Partial<PlanMapItem>) => {
+      setPlanMap((prev) =>
+        prev.map((plan) => (plan.key === key ? { ...plan, ...patch } : plan)),
+      );
+    },
+    [],
+  );
 
   const onSave = useCallback(
     (
@@ -197,6 +264,14 @@ export default function Plans() {
   );
 
   useEffect(() => {
+    if (fetcher.data?.confirmationUrl && fetcher.data?.plan) {
+      updatePlan(fetcher.data.plan as PlanType, {
+        confirmationUrl: fetcher.data.confirmationUrl,
+      });
+    }
+  }, [fetcher.data, updatePlan]);
+
+  useEffect(() => {
     if (productVisualisers) {
       const filteredVisualisers = (
         productVisualisers as IProductVisualiser[]
@@ -214,47 +289,40 @@ export default function Plans() {
       gap="base"
       gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))"
     >
-      {Object.values(PlanType).map((plan, index) => {
-        const isSelected =
-          (plan === PlanType.STARTER_PLAN && !currentPlan) ||
-          currentPlan === plan;
-        return (
-          <PricingCard
-            key={index}
-            {...planDetails[plan]}
-            title={capitalize(plan)}
-            featuredText={
-              plan === PlanType.PRO_PLAN ? "Most Popular" : undefined
+      {planMap.map((plan) => (
+        <PricingCard
+          key={plan.id}
+          title={plan.key}
+          price={plan.price}
+          features={plan.features}
+          period={plan.period}
+          featuredText={plan.featuredText}
+          isCurrent={plan.isCurrent}
+          // isHighlighted={plan.isSelected}
+          fetcherState={fetcher.state}
+          confirmationUrl={plan.confirmationUrl ?? null}
+          onClick={() => {
+            const skuLimit = Number(getVisualiserSkuLimit(plan.key));
+            setModal((prev) => ({
+              ...prev,
+              skuLimit,
+              selectedPlan: plan.key,
+            }));
+            if (
+              modal.filteredVisualisers.length > skuLimit &&
+              skuLimit !== -1
+            ) {
+              const openBtn = document.getElementById(
+                "open-remove-modal",
+              ) as any;
+              openBtn?.click();
+            } else {
+              handleChange(modal.filteredVisualisers, "selectedItems");
+              onSave([], plan.key, skuLimit);
             }
-            isHighlighted={isSelected}
-            isLoading={
-              ["submitting"].includes(fetcher.state) &&
-              fetcher.formMethod === "POST"
-            }
-            confirmationUrl={confirmationUrl ?? undefined}
-            onClick={() => {
-              const skuLimit = Number(getVisualiserSkuLimit(plan));
-              setModal((prev) => ({
-                ...prev,
-                skuLimit,
-                selectedPlan: plan as PlanType,
-              }));
-              if (
-                modal.filteredVisualisers.length > skuLimit &&
-                skuLimit !== -1
-              ) {
-                const openBtn = document.getElementById(
-                  "open-remove-modal",
-                ) as any;
-                openBtn?.click();
-              } else {
-                handleChange(modal.filteredVisualisers, "selectedItems");
-                onSave([], plan as PlanType, skuLimit);
-              }
-            }}
-          />
-        );
-      })}
+          }}
+        />
+      ))}
     </s-grid>
   );
 

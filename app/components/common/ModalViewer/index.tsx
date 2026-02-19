@@ -33,6 +33,8 @@ const ModelViewer = ({
 }: ModalViewerProps) => {
   const modelViewerRef = useRef<any>(null);
   const hoverTimeout = useRef<NodeJS.Timeout | null>(null);
+  const decimalPlaces = currentUnit.decimal ?? 0;
+
   const prevUnits = useRef({
     metric: currentUnit.metric,
     imperial: currentUnit.imperial,
@@ -58,6 +60,10 @@ const ModelViewer = ({
     },
     [],
   );
+
+  useEffect(() => {
+    console.log({ title, source, showDimensions, currentUnit });
+  }, [source]);
 
   useEffect(() => {
     const modelViewer = modelViewerRef.current;
@@ -113,22 +119,22 @@ const ModelViewer = ({
     (sizeInMeters: number): string => {
       switch (state.selectedUnit) {
         case MetricUnit.Milimeter:
-          return `${(sizeInMeters * 1000).toFixed(0)} mm`;
+          return `${(sizeInMeters * 1000).toFixed(decimalPlaces)} mm`;
         case MetricUnit.Centimeter:
-          return `${(sizeInMeters * 100).toFixed(0)} cm`;
+          return `${(sizeInMeters * 100).toFixed(decimalPlaces)} cm`;
         case MetricUnit.Meter:
-          return `${sizeInMeters.toFixed(2)} m`;
+          return `${sizeInMeters.toFixed(decimalPlaces)} m`;
         case ImperialUnit.Inches:
-          return `${(sizeInMeters * 39.3701).toFixed(1)}"`;
+          return `${(sizeInMeters * 39.3701).toFixed(decimalPlaces)}"`;
         case ImperialUnit.Feet:
           const feet = sizeInMeters * 3.28084;
           const wholeFeet = Math.floor(feet);
           const inches = (feet - wholeFeet) * 12;
           return inches >= 0.5
-            ? `${wholeFeet}' ${inches.toFixed(1)}"`
+            ? `${wholeFeet}' ${inches.toFixed(decimalPlaces)}"`
             : `${wholeFeet}'`;
         default:
-          return `${(sizeInMeters * 100).toFixed(0)} cm`;
+          return `${(sizeInMeters * 100).toFixed(decimalPlaces)} cm`;
       }
     },
     [state.selectedUnit],
@@ -298,94 +304,100 @@ const ModelViewer = ({
       <div
         style={{
           position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "white",
-          margin: "10px",
-          borderRadius: "0.5rem",
+          inset: 0,
           padding: "10px",
-          height: "100%",
+          borderRadius: "0.5rem",
           overflowY: "auto",
           zIndex: 20,
         }}
       >
-        <s-stack gap="small" alignItems="center">
-          <s-grid gridTemplateColumns="1fr auto 1fr" alignItems="center">
-            {/* Left column (empty) */}
-            <div />
+        <div
+          style={{
+            background: "white",
+            borderRadius: "0.5rem",
+            width: "92%",
+            maxHeight: "92%",
+            maxWidth: "450px",
+            overflowY: "auto",
+            padding: "15px",
+          }}
+        >
+          <s-stack gap="small" alignItems="center">
+            <s-grid gridTemplateColumns="1fr auto 1fr" alignItems="center">
+              {/* Left column (empty) */}
+              <div />
 
-            {/* Center title */}
-            <div style={{ textAlign: "center" }}>
-              <s-heading>How to Use?</s-heading>
-            </div>
+              {/* Center title */}
+              <div style={{ textAlign: "center" }}>
+                <s-heading>How to Use?</s-heading>
+              </div>
 
-            {/* Right column with button */}
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <s-button
-                variant="tertiary"
-                onClick={() => handleChange(false, "infoVisible")}
-              >
-                ✕
-              </s-button>
-            </div>
-          </s-grid>
+              {/* Right column with button */}
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <s-button
+                  variant="tertiary"
+                  onClick={() => handleChange(false, "infoVisible")}
+                >
+                  ✕
+                </s-button>
+              </div>
+            </s-grid>
 
-          <s-divider />
+            <s-divider />
 
-          {/* Section 1 */}
-          <s-stack gap="small">
-            <s-heading>Object Manipulation</s-heading>
-            <InlineBanner tone={ToneValue.Info}>
+            {/* Section 1 */}
+            <s-stack gap="small">
+              <s-heading>Object Manipulation</s-heading>
+              <InlineBanner tone={ToneValue.Info}>
+                <s-paragraph>
+                  <strong>Slide:</strong> Tap and hold the object, then slide
+                  your finger across the screen.
+                </s-paragraph>
+              </InlineBanner>
+              <img
+                className="img-centered"
+                src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_drag_icon_d711627b-0def-469b-85b6-01bea128833c.png?v=1699207071"
+                alt="tap-hold-finger"
+                style={{ width: "60%", margin: "0 auto", display: "block" }}
+              />
+            </s-stack>
+
+            <s-divider />
+
+            {/* Section 2 */}
+            <s-stack gap="small">
+              <s-heading>Object Rotation</s-heading>
+              <InlineBanner tone={ToneValue.Info}>
+                <s-paragraph>
+                  <strong>Rotate:</strong> While one finger is tapped on the
+                  object, use two fingers to rotate it.
+                </s-paragraph>
+              </InlineBanner>
+              <img
+                className="img-centered"
+                src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_rotate_icon_7e74b253-482a-46ea-9404-77bc36f9b5ed.png?v=1699207072"
+                alt="tap-rotate-finger"
+                style={{ width: "60%", margin: "0 auto", display: "block" }}
+              />
+            </s-stack>
+
+            <s-divider />
+
+            {/* Section 3 */}
+            <s-stack gap="small">
+              <s-heading>Side Note</s-heading>
               <s-paragraph>
-                <strong>Slide:</strong> Tap and hold the object, then slide your
-                finger across the screen.
+                <strong>(a) Optimal Lighting:</strong> Ensure adequate lighting
+                for best results.
               </s-paragraph>
-            </InlineBanner>
-            <img
-              className="img-centered"
-              src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_drag_icon_d711627b-0def-469b-85b6-01bea128833c.png?v=1699207071"
-              alt="tap-hold-finger"
-              style={{ width: "60%", margin: "0 auto", display: "block" }}
-            />
-          </s-stack>
-
-          <s-divider />
-
-          {/* Section 2 */}
-          <s-stack gap="small">
-            <s-heading>Object Rotation</s-heading>
-            <InlineBanner tone={ToneValue.Info}>
               <s-paragraph>
-                <strong>Rotate:</strong> While one finger is tapped on the
-                object, use two fingers to rotate it.
+                <strong>(b) Changing Elevation:</strong> When moving the object
+                between surfaces, keep moving your phone until the height is
+                detected.
               </s-paragraph>
-            </InlineBanner>
-            <img
-              className="img-centered"
-              src="https://cdn.shopify.com/s/files/1/0570/3932/3314/files/Tap_and_rotate_icon_7e74b253-482a-46ea-9404-77bc36f9b5ed.png?v=1699207072"
-              alt="tap-rotate-finger"
-              style={{ width: "60%", margin: "0 auto", display: "block" }}
-            />
+            </s-stack>
           </s-stack>
-
-          <s-divider />
-
-          {/* Section 3 */}
-          <s-stack gap="small">
-            <s-heading>Side Note</s-heading>
-            <s-paragraph>
-              <strong>(a) Optimal Lighting:</strong> Ensure adequate lighting
-              for best results.
-            </s-paragraph>
-            <s-paragraph>
-              <strong>(b) Changing Elevation:</strong> When moving the object
-              between surfaces, keep moving your phone until the height is
-              detected.
-            </s-paragraph>
-          </s-stack>
-        </s-stack>
+        </div>
       </div>
     );
   };
@@ -412,73 +424,76 @@ const ModelViewer = ({
           borderRadius: "8px",
         }}
       >
-        {/* Hotspot dots (hidden) */}
-        <button
-          slot="hotspot-dot+X-Y+Z"
-          className="dot"
-          data-position="1 -1 1"
-          data-normal="1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dim+X-Y"
-          className="dim"
-          data-position="1 -1 0"
-          data-normal="1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dot+X-Y-Z"
-          className="dot"
-          data-position="1 -1 -1"
-          data-normal="1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dim+X-Z"
-          className="dim"
-          data-position="1 0 -1"
-          data-normal="1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dot+X+Y-Z"
-          className="dot"
-          data-position="1 1 -1"
-          data-normal="0 1 0"
-        ></button>
-        <button
-          slot="hotspot-dim+Y-Z"
-          className="dim"
-          data-position="0 -1 -1"
-          data-normal="0 1 0"
-        ></button>
-        <button
-          slot="hotspot-dot-X+Y-Z"
-          className="dot"
-          data-position="-1 1 -1"
-          data-normal="0 1 0"
-        ></button>
-        <button
-          slot="hotspot-dim-X-Z"
-          className="dim"
-          data-position="-1 0 -1"
-          data-normal="-1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dot-X-Y-Z"
-          className="dot"
-          data-position="-1 -1 -1"
-          data-normal="-1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dim-X-Y"
-          className="dim"
-          data-position="-1 -1 0"
-          data-normal="-1 0 0"
-        ></button>
-        <button
-          slot="hotspot-dot-X-Y+Z"
-          className="dot"
-          data-position="-1 -1 1"
-          data-normal="-1 0 0"
-        ></button>
+        {state.dimensionVisible && (
+          <>
+            <button
+              slot="hotspot-dot+X-Y+Z"
+              className="dot"
+              data-position="1 -1 1"
+              data-normal="1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dim+X-Y"
+              className="dim"
+              data-position="1 -1 0"
+              data-normal="1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dot+X-Y-Z"
+              className="dot"
+              data-position="1 -1 -1"
+              data-normal="1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dim+X-Z"
+              className="dim"
+              data-position="1 0 -1"
+              data-normal="1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dot+X+Y-Z"
+              className="dot"
+              data-position="1 1 -1"
+              data-normal="0 1 0"
+            ></button>
+            <button
+              slot="hotspot-dim+Y-Z"
+              className="dim"
+              data-position="0 -1 -1"
+              data-normal="0 1 0"
+            ></button>
+            <button
+              slot="hotspot-dot-X+Y-Z"
+              className="dot"
+              data-position="-1 1 -1"
+              data-normal="0 1 0"
+            ></button>
+            <button
+              slot="hotspot-dim-X-Z"
+              className="dim"
+              data-position="-1 0 -1"
+              data-normal="-1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dot-X-Y-Z"
+              className="dot"
+              data-position="-1 -1 -1"
+              data-normal="-1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dim-X-Y"
+              className="dim"
+              data-position="-1 -1 0"
+              data-normal="-1 0 0"
+            ></button>
+            <button
+              slot="hotspot-dot-X-Y+Z"
+              className="dot"
+              data-position="-1 -1 1"
+              data-normal="-1 0 0"
+            ></button>
+          </>
+        )}
 
         {/* SVG for dimension lines */}
         <svg
@@ -627,7 +642,12 @@ const ModelViewer = ({
   };
 
   if (!source) {
-    return <CustomEmptyState title="No 3D model available!" />;
+    return (
+      <CustomEmptyState
+        keyword="No 3D model available!"
+        message="Please add a 3D model."
+      />
+    );
   }
 
   return (
@@ -647,11 +667,15 @@ const ModelViewer = ({
           {state.infoVisible && renderInfoModal()}
           <div
             style={{
+              position: "relative",
               background: state.infoVisible ? "rgba(0,0,0,0.5)" : "transparent",
-              borderRadius: "0.5rem",
-              height: "100%",
+              height: "410px",
+              width: "100%",
+              maxWidth: "600px",
             }}
           >
+            {state.infoVisible && renderInfoModal()}
+
             {/* <CustomSpinner loading={state.loading}/> */}
             {renderControlButtons()}
             {renderModalViewer()}

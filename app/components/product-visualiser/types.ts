@@ -24,8 +24,6 @@ interface ProductVisualiserState {
   > | null,
   modalVisibility: boolean;
   bannerState: BannerState;
-  isDirty: boolean;
-  leaveDirty: boolean;
 }
 
 /* ---------- Props ---------- */

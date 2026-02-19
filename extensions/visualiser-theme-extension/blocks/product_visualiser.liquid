@@ -43,7 +43,7 @@
 <script>
   document.addEventListener("DOMContentLoaded", async () => {
     const blockID = {{ block.id | json }};
-    const productID = {{ product.id | json }};
+    const productID = {{ product.selected_or_first_available_variant.id | json }};
 
     const visualiserSection = document.getElementById("visualiser");
     const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);

@@ -6,12 +6,12 @@ const Footer = () => {
   if (generalSettings && !generalSettings.displayBranding) return null;
 
   return (
-    <s-stack direction='inline' alignItems="center" gap='small'>
+    <s-stack direction='inline' alignItems="center">
       <s-paragraph>Powered by</s-paragraph>
       <img
         src="/assets/ShopXRLogo.png"
         alt="ShopXR Logo"
-        style={{ height: '20px' }}
+        style={{ height: '18px', marginInlineStart: '4px' }}
       />
     </s-stack>
   );

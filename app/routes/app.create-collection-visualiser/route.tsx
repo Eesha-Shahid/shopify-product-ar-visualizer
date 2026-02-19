@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useNavigation,
   useNavigate,
@@ -6,6 +6,7 @@ import {
   useLoaderData,
   redirect,
   useActionData,
+  useBeforeUnload,
 } from "react-router";
 import { CollectionVisualiserForm, PageLayout } from "app/components";
 import {
@@ -135,6 +136,19 @@ export default function CreateCollectionVisualiser() {
     leaveDirty: false,
   });
 
+  const isDirty = useMemo(
+    () => JSON.stringify(formState) !== JSON.stringify(state.initialData),
+    [formState, state.initialData],
+  );
+
+  // Warn on browser unload
+  useBeforeUnload((event) => {
+    if (isDirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof CollectionVisualiserState | string) => {
       if (fieldName.includes(".")) {
@@ -178,8 +192,24 @@ export default function CreateCollectionVisualiser() {
     submit(formData, { method: "post", encType: "multipart/form-data" });
   };
 
+  const handleDiscard = () => {
+    if (isDirty) {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
+    } else {
+      navigate("/app/collection-visualisers");
+    }
+  };
+
   useEffect(() => {
     if (actionData?.error) {
+      shopify.toast.show(
+        "Couldn’t save. Please fix the errors on the page and try again.",
+        {
+          duration: 3000,
+          isError: true,
+        },
+      );
       handleChange(
         {
           content: actionData.error as string,
@@ -202,50 +232,26 @@ export default function CreateCollectionVisualiser() {
     }
   }, [actionData]);
 
-  const renderModal = () => (
-    <s-modal id="unsaved-modal" heading="Unsaved Changes">
-      <s-text>
-        You have unsaved changes. If you leave now, your changes will be lost.
-        Are you sure you want to continue without saving?
-      </s-text>
-      <s-button
-        slot="secondary-actions"
-        commandFor="unsaved-modal"
-        command="--hide"
-      >
-        Cancel
-      </s-button>
-      <s-button
-        slot="primary-action"
-        variant={ButtonVariant.Primary}
-        tone={ToneValue.Critical}
-        commandFor="unsaved-modal"
-        command="--hide"
-        onClick={() => navigate("/app/collection-visualisers")}
-      >
-        Leave
-      </s-button>
-    </s-modal>
-  );
-
   const actions = {
     primary: {
       content: "Save",
       accessibilityLabel: "Save action label",
       onClick: handleSubmit,
       loading: isSubmitting,
+      disabled: !isDirty
     },
     secondary: {
       content: "Discard",
       accessibilityLabel: "Discard action label",
-      commandFor: "unsaved-modal",
-      command: "--show" as "--show",
+      onClick: () => handleDiscard(),
+      disabled: isSubmitting,
     },
   };
 
   return (
     <PageLayout
       title="3D & AR Collection Visualisers"
+      showFooterPrimaryAction
       primaryAction={actions.primary}
       secondaryAction={actions.secondary}
     >
@@ -257,7 +263,36 @@ export default function CreateCollectionVisualiser() {
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
       />
-      {renderModal()}
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-unsaved-modal"
+          commandFor="unsaved-modal-settings"
+          command="--show"
+        />
+      </div>
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+        <s-text>
+          You have unsaved changes. If you leave now, your changes will be lost.
+          Are you sure you want to continue without saving?
+        </s-text>
+        <s-button
+          slot="secondary-actions"
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Cancel
+        </s-button>
+        <s-button
+          slot="primary-action"
+          tone={ToneValue.Critical}
+          variant={ButtonVariant.Primary}
+          onClick={() => navigate("/app/collection-visualisers")}
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Leave
+        </s-button>
+      </s-modal>
     </PageLayout>
   );
 }

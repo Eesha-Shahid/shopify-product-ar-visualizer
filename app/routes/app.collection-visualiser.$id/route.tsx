@@ -1,5 +1,5 @@
 import { StatusType, ToneValue, ButtonVariant } from "app/constants/enums";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { HttpError } from "app/utils/error";
 import { CollectionVisualiserForm, PageLayout } from "app/components";
 import {
@@ -9,6 +9,7 @@ import {
   useNavigation,
   useSubmit,
   useActionData,
+  useBeforeUnload,
 } from "react-router";
 import {
   getProductVisualisers,
@@ -68,18 +69,19 @@ export const loader: LoaderFunction = async ({
 };
 
 export const action: ActionFunction = async ({ request, params }) => {
+  const { session } = await authenticate.admin(request);
+  const { id } = params;
+  const numericId = Number(id);
+
+  const formData = Object.fromEntries(await request.formData());
   try {
-    const { session } = await authenticate.admin(request);
-    const formData = Object.fromEntries(await request.formData());
-    const { id } = params;
-    const numericId = Number(id);
 
     if (!id) {
       throw new HttpError("Missing Visualiser ID", 400);
     }
 
     switch (formData.formAction) {
-      case "delete-visualiser":
+      case "delete":
         const [deleteResponse] = await resolveAll([
           deleteCollectionVisualiserbyProductVisualiserID(
             session.shop,
@@ -118,16 +120,24 @@ export const action: ActionFunction = async ({ request, params }) => {
         ]);
         if (connectedPageResponse.error)
           throw new Error(connectedPageResponse.error);
-        return redirect("/app/collection-visualisers");
+        return { success: true, message: visualiserResponse?.message };
     }
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
     }
-    return prepareFailedResponse(
-      error,
-      "Failed to Update Collection Visualiser",
-    );
+    switch (formData.formAction) {
+      case "delete":
+        return prepareFailedResponse(
+          error,
+          "Failed to Delete Collction Visualiser",
+        );
+      default:
+        return prepareFailedResponse(
+          error,
+          "Failed to Update Collction Visualiser",
+        );
+    }
   }
 };
 
@@ -136,6 +146,11 @@ export default function CollectionVisualiser() {
   const navigation = useNavigation();
   const navigate = useNavigate();
   const isSubmitting = navigation.state === "submitting";
+  const isSaving =
+    isSubmitting && navigation.formData?.get("formAction") === "save";
+  const isDeleting =
+    isSubmitting && navigation.formData?.get("formAction") === "delete";
+
   const actionData = useActionData();
   const { collectionVisualiser, productVisualisers, pages, connectedPages } =
     useLoaderData<{
@@ -181,6 +196,19 @@ export default function CollectionVisualiser() {
     leaveDirty: false,
   });
 
+  const isDirty = useMemo(
+    () => JSON.stringify(editedData) !== JSON.stringify(state.initialData),
+    [editedData, state.initialData],
+  );
+
+  // Warn on browser unload
+  useBeforeUnload((event) => {
+    if (isDirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof CollectionVisualiserState | string) => {
       if (fieldName.includes(".")) {
@@ -213,6 +241,7 @@ export default function CollectionVisualiser() {
 
     const { name, status, connectedVisualisers } = editedData;
     const formData = new FormData();
+    formData.append("formAction", "save");
     formData.append("name", name);
     formData.append("status", status);
     formData.append("updatedVisualisers", JSON.stringify(connectedVisualisers));
@@ -235,12 +264,37 @@ export default function CollectionVisualiser() {
 
   const handleDelete = () => {
     const formData = new FormData();
-    formData.append("formAction", "delete-visualiser");
+    formData.append("formAction", "delete");
     submit(formData, { method: "post", encType: "multipart/form-data" });
   };
 
+  const handleDiscard = () => {
+    if (isDirty) {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
+    } else {
+      navigate("/app/collection-visualisers");
+    }
+  };
+
   useEffect(() => {
-    if (actionData?.error) {
+    if (actionData?.success) {
+      shopify.toast.show(actionData.message, {
+        duration: 3000,
+      });
+      setState((prev) => ({
+        ...prev,
+        initialData: editedData,
+      }));
+    }
+    else if (actionData?.error) {
+      shopify.toast.show(
+        "Couldn’t save. Please fix the errors on the page and try again.",
+        {
+          duration: 3000,
+          isError: true,
+        },
+      );
       handleChange(
         {
           content: actionData.error as string,
@@ -262,32 +316,6 @@ export default function CollectionVisualiser() {
       return () => clearTimeout(timeout);
     }
   }, [actionData]);
-
-  const UnsavedModal = () => (
-    <s-modal id="unsaved-modal" heading="Unsaved Changes">
-      <s-text>
-        You have unsaved changes. If you leave now, your changes will be lost.
-        Are you sure you want to continue without saving?
-      </s-text>
-      <s-button
-        slot="secondary-actions"
-        commandFor="unsaved-modal"
-        command="--hide"
-      >
-        Cancel
-      </s-button>
-      <s-button
-        slot="primary-action"
-        variant={ButtonVariant.Primary}
-        tone={ToneValue.Critical}
-        commandFor="unsaved-modal"
-        command="--hide"
-        onClick={() => navigate("/app/collection-visualisers")}
-      >
-        Leave
-      </s-button>
-    </s-modal>
-  );
 
   const DeleteModal = () => (
     <s-modal id="delete-modal" heading={`Delete Collection Visualiser`}>
@@ -317,21 +345,23 @@ export default function CollectionVisualiser() {
       content: "Save",
       accessibilityLabel: "Save action label",
       onClick: handleSubmit,
-      loading: isSubmitting,
+      loading: isSaving,
+      disabled: !isDirty || isDeleting,
     },
     secondary: [
       {
         content: "Discard",
         accessibilityLabel: "Discard action label",
-        commandFor: "unsaved-modal",
-        command: "--show" as "--show",
+        onClick: () => handleDiscard(),
+        disabled:  isSaving || isDeleting,
       },
       {
         content: "Delete ",
         tone: ToneValue.Critical as "critical",
         accessibilityLabel: "Delete action label",
         commandFor: "delete-modal",
-        loading: isSubmitting,
+        loading: isDeleting,
+        disabled: isSaving
       },
     ],
   };
@@ -341,6 +371,7 @@ export default function CollectionVisualiser() {
   return (
     <PageLayout
       title="3D & AR Collection Visualisers"
+      showFooterPrimaryAction
       primaryAction={actions.primary}
       secondaryAction={actions.secondary}
     >
@@ -356,8 +387,37 @@ export default function CollectionVisualiser() {
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
       />
-      <UnsavedModal />
       <DeleteModal />
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-unsaved-modal"
+          commandFor="unsaved-modal-settings"
+          command="--show"
+        />
+      </div>
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+        <s-text>
+          You have unsaved changes. If you leave now, your changes will be lost.
+          Are you sure you want to continue without saving?
+        </s-text>
+        <s-button
+          slot="secondary-actions"
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Cancel
+        </s-button>
+        <s-button
+          slot="primary-action"
+          tone={ToneValue.Critical}
+          variant={ButtonVariant.Primary}
+          onClick={() => navigate("/app/collection-visualisers")}
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Leave
+        </s-button>
+      </s-modal>
     </PageLayout>
   );
 }

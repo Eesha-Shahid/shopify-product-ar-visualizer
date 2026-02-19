@@ -13,9 +13,11 @@ const getVariantsByProductId = async (shop: string, productID: string) => {
     if (!productID) {
       throw new HttpError("Missing product ID", 400);
     }
-    const [connectedProduct] = await resolveAll([
-      getConnectedProductById(`gid://shopify/Product/${productID}`),
-    ]);
+    const connectedProductResponse = await getConnectedProductById(productID);
+    const connectedProduct = await connectedProductResponse.json();
+    if (!connectedProductResponse.ok) {
+      throw new HttpError(connectedProduct.error, connectedProductResponse.status)
+    }
     const variants = connectedProduct.data
       ? connectedProduct.data.productVisualiser.variants
       : null;

@@ -74,44 +74,52 @@ export default function CollectionVisualisersRoute() {
         </s-table-header-row>
 
         <s-table-body>
-          {filteredVisualisers.map((visualiser) => (
-            <s-table-row key={visualiser.id}>
-              <s-table-cell>
-                <s-clickable
-                  href={`/app/collection-visualiser/${visualiser.id}`}
-                >
-                  <s-text>{visualiser.name}</s-text>
-                </s-clickable>
-              </s-table-cell>
-              <s-table-cell>
-                <s-badge
-                  color="base"
-                  tone={
-                    (getToneForLabel(
-                      visualiser.status as string,
-                    ) as `${ToneValue}`) ?? "info"
-                  }
-                >
-                  {capitalize(visualiser.status)}
-                </s-badge>
-              </s-table-cell>
-              <s-table-cell>
-                {visualiser.productVisualisers.length}
-              </s-table-cell>
-              <s-table-cell>{visualiser.pages?.length}</s-table-cell>
-            </s-table-row>
-          ))}
+          {filteredVisualisers.map((visualiser) => {
+            const rowDelegateId = `collection-visualiser-${visualiser.id}-link`;
+            return (
+              <s-table-row key={visualiser.id} clickDelegate={rowDelegateId}>
+                <s-table-cell>
+                  <s-link
+                    id={rowDelegateId}
+                    href={`/app/collection-visualiser/${visualiser.id}`}
+                    tone="neutral"
+                  >
+                    <s-text>{visualiser.name}</s-text>
+                  </s-link>
+                </s-table-cell>
+                <s-table-cell>
+                  <s-badge
+                    color="base"
+                    tone={
+                      (getToneForLabel(
+                        visualiser.status as string,
+                      ) as `${ToneValue}`) ?? "info"
+                    }
+                  >
+                    {capitalize(visualiser.status)}
+                  </s-badge>
+                </s-table-cell>
+                <s-table-cell>
+                  {visualiser.productVisualisers.length}
+                </s-table-cell>
+                <s-table-cell>{visualiser.pages?.length}</s-table-cell>
+              </s-table-row>
+            );
+          })}
         </s-table-body>
       </s-table>
       {filteredVisualisers.length === 0 && (
-        <CustomEmptyState keyword="collection visualisers" />
+        <CustomEmptyState
+          keyword="collection visualisers"
+          message="Try adjusting the filters or create a new collection visualiser."
+        />
       )}
     </s-section>
   );
 
   const actions = {
     primary: {
-      content: "Create New Collection Visualsser",
+      content: "Create New Collection Visualiser",
       accessibilityLabel: "Create New Collection Visualiser",
       href: "/app/create-collection-visualiser",
     },

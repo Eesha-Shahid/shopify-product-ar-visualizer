@@ -8,7 +8,6 @@ embedded = true
 
 [build]
 automatically_update_urls_on_dev = true
-include_config_on_deploy = true
 
 [webhooks]
 api_version = "2025-04"
@@ -29,7 +28,7 @@ scopes = "read_files,read_products,write_app_proxy,write_files,write_products,wr
 redirect_urls = ["https://shopify-app-product-ar-visualizer.fly.dev/auth/callback", "https://shopify-app-product-ar-visualizer.fly.dev/auth/shopify/callback", "https://shopify-app-product-ar-visualizer.fly.dev/api/auth/callback"]
 
 [app_proxy]
-url = "https://shopify-app-product-ar-visualizer.fly.dev/api/proxy"
+url = "https://shopify-app-product-ar-visualizer.fly.dev/app/proxy"
 subpath = "proxy"
 prefix = "apps"
 

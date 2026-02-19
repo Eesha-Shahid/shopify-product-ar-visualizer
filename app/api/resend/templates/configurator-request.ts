@@ -57,7 +57,7 @@ export const generateConfiguratorEmail = ({
         </head>
         <body>
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2>🛍️ New 3D Model Request from ${firstName} ${lastName}</h2>
+            <h2>🛍️ New Product Configurator Request from ${firstName} ${lastName}</h2>
 
             <div class="info-box">
               <h3>📄 Request Details</h3>
@@ -90,7 +90,7 @@ export const generateConfiguratorEmail = ({
   `;
 
   const text = `
-      New 3D Configurator Request
+      New Product Configurator Request
       Name: ${firstName} ${lastName}
       Email: ${email}
       Phone: ${phone}

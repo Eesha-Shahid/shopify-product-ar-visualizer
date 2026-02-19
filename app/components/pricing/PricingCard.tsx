@@ -1,32 +1,39 @@
-import { PlanType, ToneValue } from "app/constants/enums";
+import { ToneValue } from "app/constants/enums";
 import { Typography } from "..";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface PricingCardProps {
   title: string;
-  isLoading: boolean;
   price: number;
   features: string[];
-  featuredText?: string;
-  onClick: () => void;
   period: string;
-  isHighlighted: boolean;
-  confirmationUrl?: string;
+  featuredText: string | undefined;
+  isCurrent: boolean;
+  fetcherState: "idle" | "loading" | "submitting";
+  confirmationUrl: string | null
+  onClick: () => void;
 }
 
 const PricingCard = ({
   title,
-  isLoading,
   price,
   features,
-  confirmationUrl,
-  featuredText,
-  onClick,
   period,
-  isHighlighted,
+  featuredText,
+  isCurrent,
+  fetcherState,
+  confirmationUrl,
+  onClick
 }: PricingCardProps) => {
-  const [selectedPlan, setSelectedPlan] = useState<string>();
-  const disabled = confirmationUrl && title !== selectedPlan;
+  const [isClicked, setIsClicked] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const isHighlighted = !!confirmationUrl
+  const isDisabled = isCurrent;
+
+  useEffect(() => {
+    if (fetcherState != 'idle' && isClicked) setIsLoading(true)
+  }, [fetcherState, isClicked])
+
   return (
     <div
       style={{
@@ -78,7 +85,7 @@ const PricingCard = ({
                 </s-stack>
               </s-stack>
 
-              {confirmationUrl && title === selectedPlan ? (
+              {confirmationUrl ? (
                 <button
                   onClick={() => window.open(confirmationUrl, "_blank")}
                   className="plan-btn trigger"
@@ -101,21 +108,22 @@ const PricingCard = ({
                 </button>
               ) : (
                 <button
-                  disabled={disabled ? true : undefined}
+                  disabled={isDisabled}
                   onClick={() => {
-                    setSelectedPlan(title);
+                    if (isDisabled) return;
+                    setIsClicked(true);
                     onClick();
                   }}
-                  className={`plan-btn ${disabled ? "secondary" : !isHighlighted ? "primary" : "secondary"}`}
+                  className={`plan-btn ${isDisabled || isHighlighted ? "secondary" : "primary"}`}
                   style={{
-                    border: disabled
+                    border: isDisabled
                       ? "rgb(48, 48, 48)"
-                      : isLoading && selectedPlan === title
+                      : isLoading
                         ? "none"
                         : !isHighlighted
                           ? "none"
                           : "rgb(48, 48, 48)",
-                    boxShadow: disabled
+                    boxShadow: isDisabled
                       ? "0px -1px 0px 0px #b5b5b5 inset, 0px 0px 0px 1px rgba(0, 0, 0, 0.1) inset, 0px 0.5px 0px 1.5px #FFF inset"
                       : !isHighlighted
                         ? "0px -1px 0px 1px rgba(0, 0, 0, 0.8) inset, 0px 0px 0px 1px rgba(48, 48, 48, 1) inset, 0px 0.5px 0px 1.5px rgba(255, 255, 255, 0.25) inset"
@@ -123,19 +131,19 @@ const PricingCard = ({
                     width: "100%",
                     padding: "0.55rem",
                     borderRadius: "0.58rem",
-                    cursor: disabled
+                    cursor: isDisabled
                       ? "default"
                       : !isHighlighted
                         ? "pointer"
                         : "default",
-                    backgroundColor: disabled
+                    backgroundColor: isDisabled
                       ? "rgba(0, 0, 0, 0.05)"
-                      : isLoading && selectedPlan === title
+                      : isLoading
                         ? "rgba(66, 66, 66, 1)"
                         : !isHighlighted
                           ? "rgb(48, 48, 48)"
                           : "rgba(0, 0, 0, 0.05)",
-                    color: disabled
+                    color: isDisabled
                       ? "rgba(121, 121, 121, 1)"
                       : !isHighlighted
                         ? "white"
@@ -153,7 +161,7 @@ const PricingCard = ({
                       gap: "3px",
                     }}
                   >
-                    {isLoading && title === selectedPlan && (
+                    {isLoading && isClicked && (
                       <span className="spinner">
                         <s-icon type="corner-pill" />
                       </span>

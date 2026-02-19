@@ -1,3 +1,4 @@
+import { CallbackEvent } from "@shopify/polaris-types";
 import { AcceptedFileType, StatusType, ToneValue } from "app/constants/enums";
 import { CSSProperties, ReactNode } from "react";
 
@@ -24,10 +25,10 @@ interface ConnectedItemsState<T extends ItemProps> {
   };
   query: {
     items: string;
-    connectedItems: string;
+    // connectedItems: string;
     placeholder: string;
   };
-  modalVisibility: boolean;
+  // modalVisibility: boolean;
   items: {
     selected: T[];
     filteredConnected: T[];
@@ -45,8 +46,12 @@ interface AccordionProps {
 
 interface ConnectedItemsProps<T extends ItemProps> {
   id: string;
+  title?: string;
   error?: string;
-  showEmptyPlaceholder?: boolean;
+  emptyPlaceholder?: {
+    isVisible: boolean;
+    message: string;
+  }
   resourceName: {
     singular: string;
     plural: string;
@@ -620,6 +625,7 @@ interface CustomTextfieldProps {
   currentValue: string;
   onChange?: (value: string) => void;
   onInput?: (value: string) => void;
+  onFocus?: ((event: CallbackEvent<"s-text-field">) => void) | null | undefined
   error?: string;
   placeholder?: string;
   size?: 'base' | 'small';
@@ -659,6 +665,7 @@ interface PageAction {
   loading?: boolean;
   commandFor?: string;
   command?: "--auto" | "--show" | "--hide" | "--toggle" | "--copy";
+  disabled?: boolean;
 }
 
 interface SectionLayoutProps {
@@ -673,6 +680,7 @@ interface PageLayoutProps {
   secondaryAction?: PageAction | PageAction[]; 
   actionsRender?: React.ReactNode;
   children: React.ReactNode;
+  showFooterPrimaryAction?: boolean;
 }
 
 interface TypographyProps {

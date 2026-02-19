@@ -16,7 +16,7 @@ import {
 } from "app/components";
 import { AcceptedFileType, StatusType } from "app/constants/enums";
 import { imperialLabels, metricLabels } from "app/constants";
-import { IProduct } from "app/models";
+import { IProduct, IRootData } from "app/models";
 
 const ProductVisualiserForm = ({
   data,
@@ -31,6 +31,7 @@ const ProductVisualiserForm = ({
     : "routes/app.product-visualiser.$id";
 
   const { products } = useRouteLoaderData(routeId) as { products: IProduct[] };
+  const { generalSettings } = useRouteLoaderData("routes/app") as IRootData;
   const [errorPayload, setErrorPayload] = useState<ErrorPayload | null>(null);
 
   enum ColumnKey {
@@ -134,13 +135,21 @@ const ProductVisualiserForm = ({
       </SectionLayout>
       <ConnectedItems<IProduct>
         id="product"
+        title="Display On Product Pages"
         resourceName={{
           singular: "product",
           plural: "products",
         }}
+        emptyPlaceholder={{
+          isVisible: true,
+          message:
+            "Please select all the product pages where you want to display the product visualiser.",
+        }}
         connectedItems={
           (data.connectedProducts
-            ?.map((productId) => products.find((p) => p.id === Number(productId)))
+            ?.map((productId) =>
+              products.find((p) => p.id === Number(productId)),
+            )
             .filter((p): p is IProduct => Boolean(p)) as IProduct[]) ?? []
         }
         items={products}
@@ -150,7 +159,9 @@ const ProductVisualiserForm = ({
               updateState(
                 prev,
                 ColumnKey.ConnectedProducts,
-                data.connectedProducts.filter((productId) => Number(productId) !== id),
+                data.connectedProducts.filter(
+                  (productId) => Number(productId) !== id,
+                ),
               ),
             );
           },
@@ -220,6 +231,9 @@ const ProductVisualiserForm = ({
         currentUnit={{
           metric: data.metricUnit,
           imperial: data.imperialUnit,
+          decimal: generalSettings
+            ? (generalSettings.decimalUnit as 0 | 1 | 2 | 3)
+            : 1,
         }}
       />
     </s-stack>

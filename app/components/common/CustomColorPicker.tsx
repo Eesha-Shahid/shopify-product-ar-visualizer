@@ -1,29 +1,52 @@
-import { CustomTextfield, Typography } from ".";
+import { Typography } from "../common";
+import Colorful from "@uiw/react-color-colorful";
+import { hsvaToHex } from "@uiw/color-convert";
 import { ColorPickerProps } from "./types";
 
 const CustomColorPicker = ({ label, color, onChange }: ColorPickerProps) => {
-  return (
-    <s-stack rowGap="small">
-      {label && <Typography type="heading" size="base" text={label} />}
-      <s-stack
-        direction="inline"
-        columnGap="base"
-        alignItems="center"
-        alignContent="center"
-      >
-        <s-color-picker
-          value={color}
-          onChange={(e) => onChange(e.currentTarget.value)}
-        />
-        <CustomTextfield
-          prefix="#"
-          size="small"
-          label="Hex Code"
-          currentValue={color?.startsWith("#") ? color.slice(1) : color}
+  const renderColorPicker = () => (
+    <s-stack
+      direction="inline"
+      alignItems="center"
+      alignContent="center"
+      gap="base"
+    >
+      <Colorful
+        color={color}
+        defaultValue={"#000000"}
+        disableAlpha={true}
+        onChange={(color) => onChange(hsvaToHex(color.hsva))}
+      />
+      <div className="w-1/5 flex flex-col gap-3">
+        <Typography type="heading" text="Hex Code" size="sm" />
+        <s-text-field
+          autocomplete="off"
+          required={true}
+          value={color?.startsWith("#") ? color.slice(1) : color}
           onChange={(value) => onChange(`#${value}`)}
+          prefix={"#"}
         />
-      </s-stack>
+      </div>
     </s-stack>
+  );
+  return (
+    <>
+      {label ? (
+        <s-stack rowGap="small">
+          <Typography type="heading" text={label} size="sm" />
+          {renderColorPicker()}
+        </s-stack>
+      ) :
+        renderColorPicker()
+      }
+      <style>
+        {`
+        .w-color-interactive {
+          cursor: pointer !important;
+        }
+      `}
+      </style>
+    </>
   );
 };
 

@@ -44,6 +44,7 @@ export enum ToneValue {
 export enum AcceptedFileType {
   JPEG = 'image/jpeg',
   PNG = 'image/png',
+  WEBP = "image/webp",
   GLB = "model/gltf-binary",
   GLTF = "model/gltf+json",
   USDZ = "model/vnd.usdz+zip",

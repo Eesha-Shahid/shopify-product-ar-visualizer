@@ -13,6 +13,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
   size = "base",
   onChange,
   onInput,
+  onFocus,
   error,
   icon,
   min,
@@ -62,6 +63,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
               <s-stack rowGap="small">
                 <s-stack maxInlineSize="140px">
                   <s-number-field
+                    autocomplete="off"
                     required={required}
                     value={currentValue}
                     error={error}
@@ -84,6 +86,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
           <>
             {renderField(
               <s-number-field
+                autocomplete="off"
                 required={required}
                 value={currentValue}
                 error={error}
@@ -107,6 +110,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
       <>
         {renderField(
           <s-email-field
+            autocomplete="off"
             placeholder={placeholder}
             value={currentValue}
             error={error}
@@ -122,6 +126,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
       <>
         {renderField(
           <s-text-area
+            autocomplete="off"
             required={required}
             error={error}
             value={currentValue}
@@ -150,6 +155,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
           <PhoneInput
             id={label?.toLowerCase()}
+            autocomplete="off"
             international
             defaultCountry="SG"
             value={currentValue}
@@ -169,11 +175,13 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
             <s-stack rowGap="small">
               <s-stack maxInlineSize="200px">
                 <s-text-field
+                  autocomplete="off"
                   required={required}
                   value={currentValue}
                   {...(onChange
                     ? { onChange: handleEvent }
                     : { onInput: handleEvent })}
+                  onFocus={onFocus}
                   prefix={prefix}
                   suffix={suffix}
                   icon={icon}
@@ -189,11 +197,13 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
         <>
           {renderField(
             <s-text-field
+              autocomplete="off"
               required={required}
               value={currentValue}
               {...(onChange
                 ? { onChange: handleEvent }
                 : { onInput: handleEvent })}
+              onFocus={onFocus}
               prefix={prefix}
               suffix={suffix}
               icon={icon}

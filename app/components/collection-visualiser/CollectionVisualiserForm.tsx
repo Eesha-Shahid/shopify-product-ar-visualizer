@@ -71,6 +71,10 @@ const CollectionVisualiserForm = ({
               Boolean(p),
             ) as ItemProps[]) ?? []
         }
+        emptyPlaceholder={{
+          isVisible: true, 
+          message: "Please add the product visualisers you want to include in this collection visualiser."
+        }}
         items={data.visualisers}
         action={{
           onRemove: (id: number) => {
@@ -97,15 +101,20 @@ const CollectionVisualiserForm = ({
       />
       <ConnectedItems<ItemProps>
         id="page-item"
+        title="Display On Website Pages"
         resourceName={{
-          singular: "page / product",
-          plural: "pages / products",
+          singular: "Page / Product Page",
+          plural: "Pages / Product Pages",
         }}
         connectedItems={
           (data.connectedPages
             ?.map((pageID) => data.pages.find((page) => page.id === pageID))
             .filter((p): p is ItemProps => Boolean(p)) as ItemProps[]) ?? []
         }
+        emptyPlaceholder={{
+          isVisible: true, 
+          message: "Please select all the pages where you want to display the collection visualiser."
+        }}
         items={data.pages}
         action={{
           onRemove: (id: number) => {

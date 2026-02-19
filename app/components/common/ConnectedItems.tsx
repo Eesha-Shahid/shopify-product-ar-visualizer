@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { capitalize, getToneForLabel } from "app/utils";
 import {
   CustomEmptyState,
@@ -8,9 +8,9 @@ import {
 } from "..";
 import { ConnectedItemsProps, ConnectedItemsState, ItemProps } from "./types";
 import { Tone } from "app/models";
-import { StatusType, ToneValue } from "app/constants/enums";
 
 function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
+  const modalRef = useRef<HTMLElement | null>(null);
   const [state, setState] = useState<ConnectedItemsState<ItemProps>>({
     emptyPlaceholder: {
       items: undefined,
@@ -18,10 +18,8 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
     },
     query: {
       items: "",
-      connectedItems: "",
       placeholder: `Search ${capitalize(props.resourceName.plural)}`,
     },
-    modalVisibility: false,
     items: {
       selected: [],
       filteredConnected: [],
@@ -40,75 +38,57 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
   );
 
   useEffect(() => {
-    if (state.modalVisibility) {
-      setState((prev) => ({
-        ...prev,
-        items: {
-          ...prev.items,
-          selected: props.connectedItems,
-        },
-      }));
-    }
-  }, [props.connectedItems, state.modalVisibility]);
+    modalRef.current = document.getElementById(`connect-modal-${props.id}`) as any;
+  }, []);
+
+  const openModal = useCallback(() => {
+    (modalRef.current as any)?.showOverlay?.();
+  }, []);
+
+  const closeModal = useCallback(() => {
+    (modalRef.current as any)?.hideOverlay?.();
+  }, []);
 
   useEffect(() => {
-    if (props.connectedItems) {
-      if (props.connectedItems.length === 0 && props.showEmptyPlaceholder) {
-        setState((prev) => ({
-          ...prev,
-          emptyPlaceholder: {
-            ...prev.emptyPlaceholder,
-            connectedItems: (
-              <CustomEmptyState
-                keyword={capitalize(props.resourceName.plural)}
-              />
-            ),
-          },
-        }));
-      } else {
-        setState((prev) => ({
-          ...prev,
-          items: {
-            ...prev.items,
-            filteredConnected: props.connectedItems.filter((item) =>
-              item.title
-                .toLowerCase()
-                .includes(state.query.connectedItems.toLowerCase()),
-            ),
-          },
-        }));
-      }
-    }
-  }, [props.connectedItems, state.query.connectedItems]);
+    const shouldShowEmpty =
+      !!props.connectedItems &&
+      props.connectedItems.length === 0 &&
+      props.emptyPlaceholder?.isVisible;
+
+    setState((prev) => ({
+      ...prev,
+      emptyPlaceholder: {
+        ...prev.emptyPlaceholder,
+        connectedItems: shouldShowEmpty ? (
+          <CustomEmptyState
+            keyword={capitalize(props.resourceName.plural)}
+            message={props.emptyPlaceholder?.message}
+          />
+        ) : null,
+      },
+    }));
+  }, [props.connectedItems, props.emptyPlaceholder?.isVisible]);
 
   useEffect(() => {
-    if (props.items) {
-      if (props.items.length === 0) {
-        setState((prev) => ({
-          ...prev,
-          emptyPlaceholder: {
-            ...prev.emptyPlaceholder,
-            items: (
-              <CustomEmptyState
-                keyword={capitalize(props.resourceName.plural)}
-              />
-            ),
-          },
-        }));
-      } else {
-        setState((prev) => ({
-          ...prev,
-          items: {
-            ...prev.items,
-            filtered: props.items.filter((item) =>
-              item.title
-                .toLowerCase()
-                .includes(state.query.items.toLowerCase()),
-            ),
-          },
-        }));
-      }
-    }
+    const items = props.items ?? [];
+    const isEmpty = items.length === 0;
+    const filtered = items.filter((item) =>
+      item.title.toLowerCase().includes(state.query.items.toLowerCase()),
+    );
+
+    setState((prev) => ({
+      ...prev,
+      emptyPlaceholder: {
+        ...prev.emptyPlaceholder,
+        items: isEmpty ? (
+          <CustomEmptyState keyword={capitalize(props.resourceName.plural)} />
+        ) : null,
+      },
+      items: {
+        ...prev.items,
+        filtered: filtered,
+      },
+    }));
   }, [props.items, state.query.items]);
 
   return (
@@ -118,7 +98,10 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
           <Typography
             type="heading"
             size="base"
-            text={`Connected ${capitalize(props.resourceName.plural)}`}
+            text={
+              props.title ??
+              `Connected ${capitalize(props.resourceName.plural)}`
+            }
             style={{ marginBottom: "8px" }}
           />
           <s-grid alignItems="center">
@@ -127,82 +110,88 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
               gap="small-200"
               alignItems="center"
             >
-              <CustomTextfield
-                icon="search"
-                placeholder={state.query.placeholder}
-                currentValue={state.query.connectedItems}
-                onChange={(value: string) =>
-                  setState((prev) => ({
-                    ...prev,
-                    query: {
-                      ...prev.query,
-                      connectedItems: value,
-                    },
-                  }))
-                }
-              />
-              <s-button
-                variant="secondary"
-                commandFor={`connect-modal-${props.id}`}
-                onClick={() => handleChange(true, "modalVisibility")}
+              {/* Wrapper: handle click/tap without giving focus to the input */}
+              <div
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return; // only left-click
+                  e.preventDefault(); // prevent input focus
+
+                  openModal();
+                }}
               >
+                <CustomTextfield
+                  icon="search"
+                  placeholder={state.query.placeholder}
+                  currentValue=""
+                />
+              </div>
+              <s-button variant="secondary" onClick={openModal}>
                 Browse
               </s-button>
             </s-grid>
           </s-grid>
-          <s-stack>
-            {props.connectedItems.map((item, index) => (
-              <s-clickable
-                key={index}
-                borderStyle="solid none none none"
-                border="base"
-                paddingInline="base"
-                paddingBlock="small"
-              >
-                <s-grid
-                  gridTemplateColumns="1fr auto"
-                  gap="base"
-                  alignItems="center"
+          {state.emptyPlaceholder.connectedItems ?? (
+            <s-stack>
+              {props.connectedItems.map((item, index) => (
+                <s-clickable
+                  key={index}
+                  borderStyle="solid none none none"
+                  border="base"
+                  paddingInline="base"
+                  paddingBlock="small"
                 >
-                  <s-stack direction="inline" gap="small" alignItems="center">
-                    <s-text>{index + 1}.</s-text>
-                    <s-thumbnail
-                      alt={`Thumbnail for ${item.title}`}
-                      src={item.url ?? "/image-placeholder.jpeg"}
-                    ></s-thumbnail>
-                    <s-heading>{item.title}</s-heading>
-                    {item.status && (
-                      <s-badge
-                        tone={
-                          (getToneForLabel(item.status as string) as Tone) ??
-                          "info"
-                        }
-                      >
-                        {capitalize(item.status as string)}
-                      </s-badge>
-                    )}
-                  </s-stack>
-                  <s-button
-                    icon="x"
-                    variant="tertiary"
-                    accessibilityLabel={`Actions for ${item.title}`}
-                    onClick={() => props.action.onRemove(Number(item.id))}
-                  />
-                </s-grid>
-              </s-clickable>
-            ))}
-          </s-stack>
-          {props.connectedItems && props.connectedItems.length === 0 && (
-            <CustomEmptyState keyword={props.resourceName.plural} />
+                  <s-grid
+                    gridTemplateColumns="1fr auto"
+                    gap="base"
+                    alignItems="center"
+                  >
+                    <s-stack direction="inline" gap="small" alignItems="center">
+                      <s-text>{index + 1}.</s-text>
+                      <s-thumbnail
+                        alt={`Thumbnail for ${item.title}`}
+                        src={item.url ?? "/image-placeholder.jpeg"}
+                      ></s-thumbnail>
+                      <s-heading>{item.title}</s-heading>
+                      {item.status && (
+                        <s-badge
+                          tone={
+                            (getToneForLabel(item.status as string) as Tone) ??
+                            "info"
+                          }
+                        >
+                          {capitalize(item.status as string)}
+                        </s-badge>
+                      )}
+                    </s-stack>
+                    <s-button
+                      icon="x"
+                      variant="tertiary"
+                      accessibilityLabel={`Actions for ${item.title}`}
+                      onClick={() => props.action.onRemove(Number(item.id))}
+                    />
+                  </s-grid>
+                </s-clickable>
+              ))}
+            </s-stack>
           )}
         </s-stack>
       </s-section>
       <CustomInlineError error={props.error} />
       <s-modal
         id={`connect-modal-${props.id}`}
-        heading={`Connect ${capitalize(props.resourceName.plural)}`}
+        heading={
+          props.title ?? `Connect ${capitalize(props.resourceName.plural)}`
+        }
+        onShow={() => {
+          setState((prev) => ({
+            ...prev,
+            items: {
+              ...prev.items,
+              selected: props.connectedItems,
+            },
+          }));
+        }}
       >
-        {/* <s-section padding="none"> */}
         <s-stack gap="small-200">
           <CustomTextfield
             icon="search"
@@ -220,9 +209,8 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
           />
           {state.emptyPlaceholder.items ?? (
             <s-stack>
-              {props.items.map((item, index) => (
+              {state.items.filtered.map((item, index) => (
                 <>
-                  {item.disabled && <s-divider />}
                   <s-clickable
                     key={index}
                     disabled={item.disabled}
@@ -267,7 +255,7 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
                             ) !== undefined
                           }
                           onInput={(e) => {
-                            e.stopPropagation(); // prevent bubbling to s-clickable
+                            e.stopPropagation();
 
                             const checked = e.currentTarget.checked;
                             setState((prev) => {
@@ -277,7 +265,6 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
                               );
 
                               if (checked && !isAlreadySelected) {
-                                // only add if not already selected
                                 return {
                                   ...prev,
                                   items: {
@@ -288,7 +275,6 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
                               }
 
                               if (!checked && isAlreadySelected) {
-                                // remove if unchecked
                                 return {
                                   ...prev,
                                   items: {
@@ -300,7 +286,6 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
                                 };
                               }
 
-                              // no change needed
                               return prev;
                             });
                           }}
@@ -337,24 +322,16 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
             </s-stack>
           )}
         </s-stack>
-        {/* </s-section> */}
 
-        <s-button
-          slot="secondary-actions"
-          commandFor={`connect-modal-${props.id}`}
-          command="--hide"
-          onClick={() => handleChange(false, "modalVisibility")}
-        >
+        <s-button slot="secondary-actions" onClick={closeModal}>
           Close
         </s-button>
         <s-button
           slot="primary-action"
           variant="primary"
-          commandFor={`connect-modal-${props.id}`}
-          command="--hide"
           onClick={() => {
-            handleChange(false, "modalVisibility");
             props.action.onSave(state.items.selected as T[]);
+            closeModal();
           }}
         >
           Save

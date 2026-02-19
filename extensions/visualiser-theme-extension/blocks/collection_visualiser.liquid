@@ -44,7 +44,8 @@
 <script>
   document.addEventListener("DOMContentLoaded", async () => {
     const blockID = {{ block.id | json }};
-    const productID = {{ product.id | json }};
+    {% comment %} const productID = {{ product.id | json }}; {% endcomment %}
+    const productID = {{ product.selected_or_first_available_variant.id | json }};
     const template_name = {{ template.name | json }};
     const pageID = template_name === 'index' 
       ? 1 

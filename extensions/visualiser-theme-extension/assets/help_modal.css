@@ -38,8 +38,8 @@
 #controls {
   display: flex;
   flex-direction: column;
-  top: 16px;
-  left: 16px;
+  top: 10%; 
+  right: 10%;
   max-width: unset;
   transform: unset;
   pointer-events: auto;
@@ -68,12 +68,10 @@
 }
 
 .glass {
-  background: rgba(255, 255, 255, 0.37);
-  backdrop-filter: blur(8px) contrast(0.89) saturate(1.27);
-  -webkit-backdrop-filter: blur(8px) contrast(0.89) saturate(1.27);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  padding: 0.5rem;
-  border-radius: 0.5rem;
+  box-shadow: none !important;
+  text-align: right !important;
+  display: flex;
+  flex-direction: column;
 }
 
 .dim {
@@ -125,4 +123,40 @@
 .unit-dropdown {
   display: inline-block;
   margin-left: 10px;
+}
+
+#info-button {
+  background-color:  #ffffff;
+  padding: 4px;
+  border-radius: 8px;
+  gap: 10px;
+  width: max-content;
+  padding: 0px !important;
+}
+
+#dimension-toggle {
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 4px;
+  transition: background-color 0.2s;
+}
+
+#dimension-toggle:hover {
+  background-color: #ffffff; 
+}
+
+#dimension-toggle.inactive svg path {
+  fill: #999; /* dim color when off */
+}
+
+#dimension-toggle svg {
+  width: 24px;
+  height: 24px;
+  fill: #000; /* default color */
 }

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   useNavigation,
   useNavigate,
@@ -6,6 +6,7 @@ import {
   redirect,
   useSubmit,
   useActionData,
+  useBeforeUnload,
 } from "react-router";
 import {
   ImperialUnit,
@@ -119,16 +120,22 @@ export default function CreateProductVisualiser() {
   const submit = useSubmit();
   const isSubmitting = navigation.state === "submitting";
   const actionData = useActionData();
-  const { currentPlan } = useRouteLoaderData("routes/app") as IRootData;
+  const { currentPlan, generalSettings } = useRouteLoaderData(
+    "routes/app",
+  ) as IRootData;
 
   useEffect(() => {
-    console.log({ state: navigation.state })
-  }, [navigation.state])
+    console.log({ state: navigation.state });
+  }, [navigation.state]);
 
   const [formState, setFormState] = useState<ProductVisualiserFormState>({
     name: "",
-    metricUnit: MetricUnit.Milimeter,
-    imperialUnit: ImperialUnit.Inches,
+    metricUnit: generalSettings
+      ? (generalSettings.metricUnit as MetricUnit)
+      : MetricUnit.Milimeter,
+    imperialUnit: generalSettings
+      ? (generalSettings.imperialUnit as ImperialUnit)
+      : ImperialUnit.Inches,
     status: StatusType.Active,
     variants: [
       {
@@ -166,8 +173,19 @@ export default function CreateProductVisualiser() {
       content: null,
       visible: false,
     },
-    isDirty: false,
-    leaveDirty: false,
+  });
+
+  const isDirty = useMemo(
+    () => JSON.stringify(formState) !== JSON.stringify(state.initialData),
+    [formState, state.initialData],
+  );
+
+  // Warn on browser unload
+  useBeforeUnload((event) => {
+    if (isDirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
   });
 
   const handleChange = useCallback(
@@ -195,6 +213,13 @@ export default function CreateProductVisualiser() {
     const validation = ProductVisualiserSchema.safeParse(formState);
     if (!validation.success) {
       handleChange(validation, "validation");
+      shopify.toast.show(
+        "Couldn’t save. Please fix the errors on the page and try again.",
+        {
+          duration: 3000,
+          isError: true,
+        },
+      );
       return;
     }
 
@@ -253,8 +278,24 @@ export default function CreateProductVisualiser() {
     submit(formData, { method: "post", encType: "multipart/form-data" });
   };
 
+  const handleDiscard = () => {
+    if (isDirty) {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
+    } else {
+      navigate("/app/product-visualisers");
+    }
+  };
+
   useEffect(() => {
     if (actionData?.error) {
+      shopify.toast.show(
+        "Couldn’t save. Please fix the errors on the page and try again.",
+        {
+          duration: 3000,
+          isError: true,
+        },
+      );
       handleChange(
         {
           content: actionData.error as string,
@@ -287,40 +328,15 @@ export default function CreateProductVisualiser() {
     secondary: {
       content: "Discard",
       accessibilityLabel: "Discard action label",
-      commandFor: "unsaved-modal",
-      command: "--show" as "--show",
+      onClick: () => handleDiscard(),
+      disabled: isSubmitting,
     },
   };
-
-  const renderModal = () => (
-    <s-modal id="unsaved-modal" heading="Unsaved Changes">
-      <s-text>
-        You have unsaved changes. If you leave now, your changes will be lost.
-        Are you sure you want to continue without saving?
-      </s-text>
-      <s-button
-        slot="secondary-actions"
-        commandFor="unsaved-modal"
-        command="--hide"
-      >
-        Cancel
-      </s-button>
-      <s-button
-        slot="primary-action"
-        variant={ButtonVariant.Primary}
-        tone={ToneValue.Critical}
-        commandFor="unsaved-modal"
-        command="--hide"
-        onClick={() => navigate("/app/product-visualisers")}
-      >
-        Leave
-      </s-button>
-    </s-modal>
-  );
 
   return (
     <PageLayout
       title="3D & AR Product Visualisers"
+      showFooterPrimaryAction
       {...(currentPlan && { primaryAction: actions.primary })}
       {...(currentPlan && { secondaryAction: actions.secondary })}
     >
@@ -332,7 +348,36 @@ export default function CreateProductVisualiser() {
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
       />
-      {renderModal()}
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-unsaved-modal"
+          commandFor="unsaved-modal-settings"
+          command="--show"
+        />
+      </div>
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+        <s-text>
+          You have unsaved changes. If you leave now, your changes will be lost.
+          Are you sure you want to continue without saving?
+        </s-text>
+        <s-button
+          slot="secondary-actions"
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Cancel
+        </s-button>
+        <s-button
+          slot="primary-action"
+          tone={ToneValue.Critical}
+          variant={ButtonVariant.Primary}
+          onClick={() => navigate("/app/product-visualisers")}
+          commandFor="unsaved-modal-settings"
+          command="--hide"
+        >
+          Leave
+        </s-button>
+      </s-modal>
     </PageLayout>
   );
 }

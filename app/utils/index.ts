@@ -1,10 +1,7 @@
 import { planDetails, tableLabels } from "app/constants";
 import { AcceptedFileType, FilterKeys } from "app/constants/enums";
 import type { PlanType } from "app/constants/enums";
-import type {
-  NewModelFormType, 
-  CustomFile
-} from "app/models";
+import type { NewModelFormType, CustomFile } from "app/models";
 import z, { ZodSafeParseResult } from "zod";
 
 export type ResponsePayload<T> = {
@@ -17,78 +14,91 @@ export type ResponsePayload<T> = {
 export const prepareSuccessResponse = <T>(
   data: T,
   message: string | null = "OK",
-  status: number = 200
+  status: number = 200,
 ) => {
+  return Response.json({ message, data }, { status });
+};
+
+export const prepareFailedResponse = (
+  error: unknown,
+  message: string | null,
+  status: number = 500,
+) => {
+  const errorMessage = error instanceof Error ? error.message : String(error);
   return Response.json(
-    { message, data },
-    { status }
+    { message: message ?? getStatusText(status), error: errorMessage },
+    { status },
   );
 };
 
-export const prepareFailedResponse = (error: unknown, message: string | null, status: number = 500) => {
-  const errorMessage = error instanceof Error ? error.message : String(error);
-  return Response.json({ message: message ?? getStatusText(status), error: errorMessage }, { status });
-};
-
-export const resolveAll = async(promises: Promise<Response>[]) => {
+export const resolveAll = async (promises: Promise<Response>[]) => {
   const responses = await Promise.all(promises);
-  return await Promise.all(responses.map(r => r.json()));
-}
-
+  return await Promise.all(responses.map((r) => r.json()));
+};
 
 const getStatusText = (status: number): string => {
   switch (status) {
-    case 400: return "Bad Request";
-    case 401: return "Unauthorized";
-    case 403: return "Forbidden";
-    case 404: return "Not Found";
-    case 500: return "Internal Server Error";
-    default: return "Error";
+    case 400:
+      return "Bad Request";
+    case 401:
+      return "Unauthorized";
+    case 403:
+      return "Forbidden";
+    case 404:
+      return "Not Found";
+    case 500:
+      return "Internal Server Error";
+    default:
+      return "Error";
   }
 };
 
 export const capitalize = (s: string) =>
   s
     ? s
-        .split(' ')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ')
-    : '';
-
+        .split(" ")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ")
+    : "";
 
 export const getToneForLabel = (label: string): string => {
-  const found = Object.values(tableLabels).find(option => option.label === label);
-  return found?.tone ?? 'info';
+  const found = Object.values(tableLabels).find(
+    (option) => option.label === label,
+  );
+  return found?.tone ?? "info";
 };
 
 export const validateNewModelForm = (form: NewModelFormType) => {
   for (const field of Object.keys(form) as (keyof NewModelFormType)[]) {
     const value = form[field];
-    if (field === 'products') {
+    if (field === "products") {
       if (Array.isArray(value) && value.length === 0) {
         return {
           valid: false,
           key: field,
-          error: `Atleast one product is required!`
-        }
+          error: `Atleast one product is required!`,
+        };
       }
     }
     if (!value || (typeof value === "string" && value.trim() === "")) {
       return {
         valid: false,
         key: field,
-        error: `${capitalize(field.replace(/([A-Z])/g, ' $1').toLowerCase())} is required!`
+        error: `${capitalize(field.replace(/([A-Z])/g, " $1").toLowerCase())} is required!`,
       };
     }
   }
   return { valid: true };
-}
+};
 
 export const isEmpty = (value: string | string[]): boolean => {
   return Array.isArray(value) ? value.length === 0 : !value;
 };
 
-export const disambiguateLabel = (key: string, value: string | [number, number]): string => {
+export const disambiguateLabel = (
+  key: string,
+  value: string | [number, number],
+): string => {
   switch (key) {
     case FilterKeys.NAME:
       return `Name is ${value}`;
@@ -107,20 +117,36 @@ export const getVisualiserSkuLimit = (plan: PlanType) => {
     const match = firstFeature.match(/Up to (\d+)/i);
     return match ? parseInt(match[1], 10) : null;
   }
-}
+};
 
-export const escapeSpecialRegExCharacters = ((value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+export const escapeSpecialRegExCharacters = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const isValidEmail = (email: string) => {
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
   return emailRegex.test(email);
-}
+};
 
-export const isFileFormatValid = (acceptedTypes: AcceptedFileType[], file: File): boolean => {
+export const isFileFormatValid = (
+  acceptedTypes: AcceptedFileType[],
+  file: File,
+): boolean => {
   const name = file.name.toLowerCase();
-  const invalid3DModel = (acceptedTypes.includes(AcceptedFileType.GLB) || acceptedTypes.includes(AcceptedFileType.GLTF)) && (!name.endsWith('.glb') && !name.endsWith('.gltf'))
-  const invalidARModal = acceptedTypes.includes(AcceptedFileType.USDZ) && !name.endsWith('.usdz')
-  const invalidImage = (acceptedTypes.includes(AcceptedFileType.JPEG) || acceptedTypes.includes(AcceptedFileType.PNG)) && (!name.endsWith('.jpg') && !name.endsWith('.jpeg') && !name.endsWith('.png'))
+  const invalid3DModel =
+    (acceptedTypes.includes(AcceptedFileType.GLB) ||
+      acceptedTypes.includes(AcceptedFileType.GLTF)) &&
+    !name.endsWith(".glb") &&
+    !name.endsWith(".gltf");
+  const invalidARModal =
+    acceptedTypes.includes(AcceptedFileType.USDZ) && !name.endsWith(".usdz");
+  const invalidImage =
+    (acceptedTypes.includes(AcceptedFileType.JPEG) ||
+      acceptedTypes.includes(AcceptedFileType.PNG) ||
+      acceptedTypes.includes(AcceptedFileType.WEBP)) &&
+    !name.endsWith(".jpg") &&
+    !name.endsWith(".jpeg") &&
+    !name.endsWith(".png") &&
+    !name.endsWith(".webp");
 
   if (invalid3DModel || invalidARModal || invalidImage) {
     return false;
@@ -129,7 +155,9 @@ export const isFileFormatValid = (acceptedTypes: AcceptedFileType[], file: File)
   return true;
 };
 
-export function getFileUrl(file: CustomFile | File | null | undefined): string | undefined {
+export function getFileUrl(
+  file: CustomFile | File | null | undefined,
+): string | undefined {
   if (!file) return undefined;
 
   // const url = (file as CustomFile)?.url ?? file;

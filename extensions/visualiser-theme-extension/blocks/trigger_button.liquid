@@ -120,6 +120,7 @@
 
 <script>
   document.addEventListener("DOMContentLoaded", async function () {
+    const outerBtn = document.getElementById("outer-trigger");
     const outerCloseBtn = document.getElementById("close-btn");
     
     const innerBtn = document.getElementById("inner-trigger");
@@ -131,6 +132,7 @@
     const brandingContainer = document.getElementById("branding-footer");
 
     const svgIcon = document.getElementById("trigger-dropdown-icon");
+    const variantID = {{ product.selected_or_first_available_variant.id | json }};
 
     try {
       const response = await fetch(`/apps/proxy?type=defaults`);
@@ -148,13 +150,15 @@
         buttonTextColour = '#3E3E3E'
       }
 
+      outerBtn.style.backgroundColor = buttonBgColor;
       innerBtn.style.backgroundColor = buttonBgColor;
       outerCloseBtn.style.backgroundColor = buttonBgColor;
       innerCloseBtn.style.backgroundColor = buttonBgColor;
       selector.style.backgroundColor = buttonBgColor;
 
-      outerCloseBtn.style.color = buttonTextColour;
+      outerBtn.style.color = buttonTextColour;
       innerBtn.style.color = buttonTextColour;
+      outerCloseBtn.style.color = buttonTextColour;
       innerCloseBtn.style.color = buttonTextColour;
       selectedOption.style.color = buttonTextColour;
       svgIcon.querySelector("path").setAttribute("fill",buttonTextColour);
@@ -183,7 +187,7 @@
 
   async function renderVariants() {
     const blockID = {{ block.id | json }};
-    const productID = {{ product.id | json }};
+    const productID = {{ product.selected_or_first_available_variant.id | json }};
     const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
     const variantsResponse = await visualiserResponse.json();
     const variants = variantsResponse.data;
