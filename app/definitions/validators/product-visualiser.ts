@@ -54,7 +54,7 @@ export const ProductVisualiserSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "At least one variant is required",
-        path: ["variants"],
+        path: ["variants", -1, "variants"],
       });
       return;
     }

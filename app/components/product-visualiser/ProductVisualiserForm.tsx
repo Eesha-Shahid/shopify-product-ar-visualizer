@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { ProductVisualiserFormProps } from "./types";
-import { capitalize, ErrorPayload, parseError, updateState } from "app/utils";
+import {
+  capitalize,
+  ErrorPayload,
+  parseError,
+  scrollToError,
+  updateState,
+} from "app/utils";
 import { Form, useLocation, useRouteLoaderData } from "react-router";
 import {
   ConnectedItems,
@@ -24,12 +30,14 @@ const ProductVisualiserForm = ({
   bannerState,
   setBannerState,
   validation,
+  onBack,
 }: ProductVisualiserFormProps) => {
   const location = useLocation();
   const routeId = location.pathname.includes("/app/create-product-visualiser")
     ? "routes/app.create-product-visualiser"
     : "routes/app.product-visualiser.$id";
 
+  const [isLarge, setIsLarge] = useState(false);
   const { products } = useRouteLoaderData(routeId) as { products: IProduct[] };
   const { generalSettings } = useRouteLoaderData("routes/app") as IRootData;
   const [errorPayload, setErrorPayload] = useState<ErrorPayload | null>(null);
@@ -47,15 +55,38 @@ const ProductVisualiserForm = ({
   useEffect(() => {
     if (validation && !validation.success) {
       let errorPayload = parseError(validation);
+      const { field, key, index } = errorPayload;
       setErrorPayload(errorPayload);
+      setTimeout(() => {
+        if (key === ColumnKey.Variants) {
+          if (index !== undefined) {
+            scrollToError(`${ColumnKey.Variants}-${field}-${index}`);
+          } else {
+            scrollToError(ColumnKey.Variants);
+          }
+        } else {
+          scrollToError(key);
+        }
+      }, 0);
       setTimeout(() => setErrorPayload(null), 3000);
     }
   }, [validation]);
 
+  useEffect(() => {
+    const handleResize = () => {
+      setIsLarge(window.innerWidth >= 1024);
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const sectionOneMarkup = () => (
     <s-stack rowGap="large-300">
-      <SectionLayout title={data.name} onBack="/app/product-visualisers">
+      <SectionLayout title={data.name} onBack={onBack}>
         <CustomTextfield
+          id={ColumnKey.Name}
           required
           label="Name"
           currentValue={data.name}
@@ -81,6 +112,12 @@ const ProductVisualiserForm = ({
                   : updater,
             }))
           }
+          inlineError={Boolean(
+            errorPayload &&
+            errorPayload.field === ColumnKey.Variants &&
+            errorPayload.key === ColumnKey.Variants &&
+            errorPayload.index === -1,
+          )}
           error={
             errorPayload &&
             errorPayload.index !== undefined &&
@@ -205,6 +242,7 @@ const ProductVisualiserForm = ({
       </SectionLayout>
       <SectionLayout>
         <CustomDropZone
+          id={ColumnKey.ThumbnailFile}
           required
           label="Thumbnail Image"
           acceptedTypes={[AcceptedFileType.PNG, AcceptedFileType.JPEG]}
@@ -247,10 +285,19 @@ const ProductVisualiserForm = ({
           visible={bannerState.visible}
           onDismiss={setBannerState}
         />
-        <s-grid gridTemplateColumns="2fr 1fr" gap="base">
-          {sectionOneMarkup()}
-          {sectionTwoMarkup()}
-        </s-grid>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isLarge ? "row" : "column",
+            gap: "1rem",
+          }}
+        >
+          {/* Left column: 2fr */}
+          <div style={{ flex: 2 }}>{sectionOneMarkup()}</div>
+
+          {/* Right column: 1fr */}
+          <div style={{ flex: 1 }}>{sectionTwoMarkup()}</div>
+        </div>
       </s-stack>
     </Form>
   );

@@ -1,4 +1,5 @@
 {% render 'visualiser-base',
+  visualiser_id: 'product-visualiser'
   dropdown_toggle_id: 'pro-dropdown-toggle',
   selected_option_id: 'pro-selected-option',
   dropdown_options_id: 'pro-dropdown-options',
@@ -45,15 +46,19 @@
     const blockID = {{ block.id | json }};
     const productID = {{ product.selected_or_first_available_variant.id | json }};
 
-    const visualiserSection = document.getElementById("visualiser");
+    const visualiserSection = document.getElementById("product-visualiser");
     const visualiserResponse = await fetch(`/apps/proxy?blockID=${blockID}&productID=${productID}`);
     const variantsResponse = await visualiserResponse.json();
     const variants = variantsResponse.data;
 
     if (!variants || variants.length < 1) {
-      visualiserSection.style.display = "none";
       return;
     }
+
+    visualiserSection.style.display = "flex";
+    visualiserSection.style.flexDirection = "column";
+    visualiserSection.style.alignItems = "center";
+    visualiserSection.style.justifyContent = "center";
 
     const toggle = document.getElementById("pro-dropdown-toggle");
     const options = document.getElementById("pro-dropdown-options");
@@ -78,13 +83,23 @@
       colorCircle.style.height = "16px";
       colorCircle.style.borderRadius = "50%";
       colorCircle.style.border = "1px solid #999";
+      colorCircle.style.overflow = "hidden";
+      colorCircle.style.display = "flex";
+      colorCircle.style.alignItems = "center";
+      colorCircle.style.justifyContent = "center";
 
       if (variant.iconColour) {
         colorCircle.style.backgroundColor = variant.iconColour;
+      } else if (variant.iconFile && variant.iconFile.url) {
+        const img = document.createElement("img");
+        img.src = variant.iconFile.url;
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "cover";
+        colorCircle.appendChild(img);
       } else {
         colorCircle.style.backgroundColor = "#f0f0f0";
-        colorCircle.style.position = "relative";
-
+        
         const slash = document.createElement("span");
         slash.style.position = "absolute";
         slash.style.top = "50%";

@@ -353,7 +353,7 @@ export default function CollectionVisualiser() {
         content: "Discard",
         accessibilityLabel: "Discard action label",
         onClick: () => handleDiscard(),
-        disabled:  isSaving || isDeleting,
+        disabled:  isSaving || isDeleting || !isDirty,
       },
       {
         content: "Delete ",
@@ -386,6 +386,7 @@ export default function CollectionVisualiser() {
         validation={state.validation}
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
+        onBack={handleDiscard}
       />
       <DeleteModal />
       <div style={{ display: "none" }}>

@@ -42,7 +42,8 @@
 </div>
 
 <section
-  id="visualiser"
+  id="{{ visualiser_id }}"
+  class="visualiser"
   style="
     padding-top: {{ block.settings.padding_top }}px;
     padding-bottom: {{ block.settings.padding_bottom }}px;
@@ -105,7 +106,14 @@
 
       <div id="controls" class="dim glass">
         <div id="info-button" class="icon-toggle" title="Help">
-          <svg id="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="24" height="24">
+          <svg
+            id="icon"
+            style="border-radius: 50%; padding: 7px; background-color: #ffffff;"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 32 32"
+            width="37"
+            height="37"
+          >
             <defs><style>.cls-1{fill:none;}</style></defs>
             <title>help</title>
             <path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm0,26A12,12,0,1,1,28,16,12,12,0,0,1,16,28Z"/>
@@ -115,17 +123,14 @@
           </svg>
         </div>
 
-        <div>
-          <div id="dimension-toggle" class="icon-toggle" title="Show Dimensions">
+        <div style="display: flex; justify-content: end; align-items: center; gap: 6px">
+          <div id="{{ unit_selector_id  }}" class="unit-dropdown">
+            <select id="{{ unit_select_id  }}"></select>
+          </div>
+          <div id="{{ visualiser_id }}-dimension-toggle" class="icon-toggle">
             <svg xmlns="http://www.w3.org/2000/svg" id="mdi-ruler-square" viewBox="0 0 24 24" width="24" height="24">
               <path d="M3,5V21H9V19.5H7V18H9V16.5H5V15H9V13.5H7V12H9V10.5H5V9H9V5H10.5V9H12V7H13.5V9H15V5H16.5V9H18V7H19.5V9H21V3H5A2,2 0 0,0 3,5M6,7A1,1 0 0,1 5,6A1,1 0 0,1 6,5A1,1 0 0,1 7,6A1,1 0 0,1 6,7Z" />
             </svg>
-          </div>
-        </div>
-        <div>
-          <label for="{{ show_dimensions_id  }}">Choose Units:</label>
-          <div id="{{ unit_selector_id  }}" class="unit-dropdown">
-            <select id="{{ unit_select_id  }}"></select>
           </div>
         </div>
       </div>
@@ -176,43 +181,41 @@
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const modelViewer = document.getElementById('{{ viewer_id  }}');
-    {% comment %} const checkbox = document.getElementById('{{ show_dimensions_id  }}'); {% endcomment %}
+    
+    // --------------- DIMENSIONS TOGGLE ------------------
+    const visualiserSection = document.getElementById('{{ visualiser_id }}');
+    const dimensionToggle = visualiserSection.querySelector(
+      `#${'{{ visualiser_id }}'}-dimension-toggle`
+    );
     const dimElements = [
       ...[...modelViewer.querySelectorAll('button')].filter((btn) => btn.id !== 'info-button'),
       modelViewer.querySelector('#dimLines'),
     ];
+    const unitSelector = visualiserSection.querySelector(
+      '#{{ unit_selector_id }}'
+    );
+    let dimensionsVisible = false;
 
-    {% comment %} function setVisibility(visible) {
-      dimElements.forEach((element) => {
-        if (visible) {
-          element.classList.remove('hide');
-        } else {
-          element.classList.add('hide');
-        }
-      });
-    } {% endcomment %}
-
-    {% comment %} checkbox.addEventListener('change', () => {
-      setVisibility(checkbox.checked);
+    dimElements.forEach((element) => {
+      if (element) element.classList.add('hide');
     });
 
-    modelViewer.addEventListener('ar-status', (event) => {
-      setVisibility(checkbox.checked && event.detail.status !== 'session-started');
-    }); {% endcomment %}
-
-    const dimensionToggle = document.getElementById("dimension-toggle");
-    let dimensionsVisible = true; // initial state
+    unitSelector.classList.add('hidden');
+    dimensionToggle.classList.add('inactive');
 
     dimensionToggle.addEventListener('click', () => {
-      dimensionsVisible = !dimensionsVisible; // toggle
+      dimensionsVisible = !dimensionsVisible;
+
+      if (dimensionsVisible) {
+        unitSelector.classList.remove('hidden');
+        dimensionToggle.classList.remove('inactive');
+      } else {
+        unitSelector.classList.add('hidden');
+        dimensionToggle.classList.add('inactive');
+      }
+
       dimElements.forEach((element) => {
-        if (dimensionsVisible) {
-          element.classList.remove('hide');
-          dimensionToggle.classList.remove('inactive');
-        } else {
-          element.classList.add('hide');
-          dimensionToggle.classList.add('inactive');
-        }
+        element.classList.toggle('hide', !dimensionsVisible);
       });
     });
 
@@ -333,7 +336,6 @@
       });
 
       renderSVG();
-      setVisibility(checkbox.checked);
       modelViewer.addEventListener('camera-change', renderSVG);
     });
   });
@@ -341,10 +343,12 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    const unitSelector = document.getElementById('{{ unit_selector_id  }}');
-    const unitSelect = document.getElementById('{{ unit_select_id  }}');
-    const checkbox = document.getElementById('{{ show_dimensions_id  }}');
     const modelViewer = document.getElementById('{{ viewer_id }}');
+    const visualiserSection = document.getElementById('{{ visualiser_id }}');
+    const unitSelector = visualiserSection.querySelector(
+      '#{{ unit_selector_id }}'
+    );
+    const unitSelect = document.getElementById('{{ unit_select_id  }}');
     const footer = document.getElementById('{{ branding_id }}');
     const svgIcon = document.getElementById('dropdown-icon');
 
@@ -395,12 +399,6 @@
         } else {
           console.error('Dropdown select element not found');
         }
-
-        unitSelector.classList.toggle('hidden', !checkbox.checked);
-
-        checkbox.addEventListener('change', () => {
-          unitSelector.classList.toggle('hidden', !checkbox.checked);
-        });
 
         unitSelect.addEventListener('change', () => {
           updateDimensionText(unitSelect.value);

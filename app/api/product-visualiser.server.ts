@@ -1,5 +1,5 @@
 import db from "app/db.server";
-import { FileUploadType, StatusType } from "app/constants/enums";
+import { FileUploadType, IconType, StatusType } from "app/constants/enums";
 import { HttpError } from "app/utils/error";
 import {
   addConnectedProducts,
@@ -237,125 +237,240 @@ const updateProductVisualiser = async (
       throw new HttpError("Invalid Form Data", 400);
     }
 
+    const previousVariantsMap = new Map(
+      previousVisualiser.variants.map((v) => [v.id, v]),
+    );
+
     const previousIds = new Set(previousVisualiser.variants.map((v) => v.id));
     const updatedIds = new Set(
       productVisualiser.variants.filter((v) => v.id).map((v) => v.id!),
     );
-    const fileIdsToDelete: string[] = [];
+    
+    const fileIdsToDelete = new Set<string>();
 
-    let uploadedThumbnail: any = undefined;
-    if (productVisualiser.thumbnailFile?.url instanceof File) {
-      const [thumbResponse] = await resolveAll([
-        uploadFile(
-          admin,
-          productVisualiser.thumbnailFile.url,
-          `Thumbnail Image`,
-          FileUploadType.Image,
-        ),
-      ]);
-      if (thumbResponse.error) {
-        throw new Error(thumbResponse.error);
+    /**
+     * Upload file only if new File instance
+     */
+    const uploadIfNeeded = async (
+      file: CustomFile | undefined,
+      label: string,
+      type: FileUploadType,
+      previousFileId?: string,
+    ) => {
+      if (file?.url instanceof File) {
+        if (previousFileId) fileIdsToDelete.add(previousFileId);
+
+        const [uploaded] = await resolveAll([ uploadFile(admin, file.url, label, type) ]);
+        if (uploaded?.error) throw new Error(uploaded.error);
+
+        return uploaded.data;
       }
-      uploadedThumbnail = thumbResponse.data;
-      fileIdsToDelete.push(previousVisualiser.thumbnailId);
+
+      return undefined;
+    };
+
+    // ---------------- Thumbnail ----------------
+    let thumbnailConnect = { connect: { id: previousVisualiser.thumbnailId } };
+    if (productVisualiser.thumbnailFile?.url instanceof File) {
+      const [uploaded] = await resolveAll([ uploadFile(
+        admin,
+        productVisualiser.thumbnailFile.url,
+        "Thumbnail Image",
+        FileUploadType.Image,
+      )])
+
+      if (uploaded?.error) throw new Error(uploaded.error);
+      fileIdsToDelete.add(previousVisualiser.thumbnailId);
+      thumbnailConnect = { connect: { id: uploaded.data.id } };
     }
 
+    // ---------------- Variants ----------------
     const processedVariants = await Promise.all(
       productVisualiser.variants.map(async (variant) => {
-        const uploaded: Record<"glbFile" | "usdzFile" | "iconFile", any> = {
-          glbFile: undefined,
-          usdzFile: undefined,
-          iconFile: undefined,
-        };
+        const previous = variant.id
+          ? previousVariantsMap.get(variant.id)
+          : undefined;
+        
+        const uploadedGlb = await uploadIfNeeded(
+          variant.glbFile as CustomFile,
+          "GLB file",
+          FileUploadType.Glb,
+          previous?.glbFile?.id ?? undefined,
+        );
 
-        const fileConfig = [
-          {
-            key: "glbFile" as const,
-            label: "GLB file",
-            type: FileUploadType.Glb,
-          },
-          {
-            key: "usdzFile" as const,
-            label: "USDZ file",
-            type: FileUploadType.Usdz,
-          },
-          {
-            key: "iconFile" as const,
-            label: "Icon file",
-            type: FileUploadType.Image,
-          },
-        ];
+        let uploadedUsdz;
+        if (variant.usdzFile as CustomFile) {
+          uploadedUsdz = await uploadIfNeeded(
+            variant.usdzFile as CustomFile,
+            "USDZ file",
+            FileUploadType.Usdz,
+            previous?.usdzFile?.id ?? undefined,
+          );
+        }
+        else if (previous?.usdzFile?.id) {
+          fileIdsToDelete.add(previous?.usdzFile?.id)
+        }
 
-        for (const { key, label, type } of fileConfig) {
-          const fileData = variant[key] as CustomFile;
-
-          if (fileData?.url && fileData.url instanceof File) {
-            if (fileData.id) {
-              fileIdsToDelete.push(fileData.id);
-            }
-            const [uploadedFile] = await resolveAll([
-              uploadFile(admin, fileData.url as File, label, type),
-            ]);
-            if (uploadedFile.error) {
-              throw new Error(uploadedFile.error);
-            }
-            uploaded[key] = uploadedFile.data;
-          }
+        let uploadedIcon;
+        if (variant.iconType === IconType.UploadImage) {
+          uploadedIcon = await uploadIfNeeded(
+            variant.iconFile as CustomFile,
+            "Icon file",
+            FileUploadType.Image,
+            previous?.iconFile?.id ?? undefined,
+          );
+        }
+        else if (previous?.iconFile?.id) {
+          fileIdsToDelete.add(previous?.iconFile?.id)
         }
 
         return {
           ...variant,
-          iconFile: uploaded.iconFile?.id
-            ? { connect: uploaded.iconFile }
-            : variant.iconFile?.id
-              ? { connect: variant.iconFile }
-              : undefined,
-          glbFile: uploaded.glbFile?.id
-            ? { connect: uploaded.glbFile }
-            : variant.glbFile?.id
+          iconColour:
+            variant.iconType === IconType.SelectColour
+              ? variant.iconColour
+              : null,
+          iconFile:
+            variant.iconType === IconType.UploadImage
+              ? uploadedIcon
+                ? { connect: uploadedIcon }
+                : previous?.iconFile?.id
+                  ? { connect: { id: previous.iconFile.id } }
+                  : { disconnect: true }
+              : { disconnect: true },
+          glbFile: uploadedGlb
+            ? { connect: uploadedGlb }
+            : variant?.glbFile?.id
               ? { connect: variant.glbFile }
               : undefined,
-          usdzFile: uploaded.usdzFile?.id
-            ? { connect: uploaded.usdzFile }
-            : variant.usdzFile?.id
-              ? { connect: variant.usdzFile }
+          usdzFile: uploadedUsdz
+            ? { connect: uploadedUsdz }
+            : variant?.usdzFile?.id
+              ? { connect: variant.usdzFile.id }
               : undefined,
         };
-      }),
-    );
-    
+      })
+    )
+
+    // const processedVariants = await Promise.all(
+    //   productVisualiser.variants.map(async (variant) => {
+    //     const uploaded: Record<"glbFile" | "usdzFile" | "iconFile", any> = {
+    //       glbFile: undefined,
+    //       usdzFile: undefined,
+    //       iconFile: undefined,
+    //     };
+
+    //     const fileConfig = [
+    //       {
+    //         key: "glbFile" as const,
+    //         label: "GLB file",
+    //         type: FileUploadType.Glb,
+    //       },
+    //       {
+    //         key: "usdzFile" as const,
+    //         label: "USDZ file",
+    //         type: FileUploadType.Usdz,
+    //       },
+    //       {
+    //         key: "iconFile" as const,
+    //         label: "Icon file",
+    //         type: FileUploadType.Image,
+    //       },
+    //     ];
+
+    //     for (const { key, label, type } of fileConfig) {
+    //       if (key === "iconFile") {
+    //         if (variant.iconType === IconType.UploadImage) {
+    //           const fileData = variant[key] as CustomFile;
+    //           const previousVariant = previousVisualiser.variants.find(
+    //             (item) => variant.id === item.id,
+    //           );
+    //           // Check if the url is file
+    //           if (fileData?.url && fileData.url instanceof File) {
+    //             if (previousVariant?.iconFile?.id) {
+    //               fileIdsToDelete.push(previousVariant.iconFile.id);
+    //             }
+    //             const [uploadedIcon] = await resolveAll([
+    //               uploadFile(admin, fileData.url as File, label, type),
+    //             ]);
+    //             if (uploadedIcon.error) {
+    //               throw new Error(uploadedIcon.error);
+    //             }
+    //             uploaded[key] = uploadedIcon.data;
+    //           } else {
+    //             // No change
+    //             uploaded[key] = previousVariant?.iconFile;
+    //           }
+    //         }
+    //       } else {
+    //         const fileData = variant[key] as CustomFile;
+
+    //         if (fileData?.url && fileData.url instanceof File) {
+    //           if (fileData.id) {
+    //             fileIdsToDelete.push(fileData.id);
+    //           }
+    //           const [uploadedFile] = await resolveAll([
+    //             uploadFile(admin, fileData.url as File, label, type),
+    //           ]);
+    //           if (uploadedFile.error) {
+    //             throw new Error(uploadedFile.error);
+    //           }
+    //           uploaded[key] = uploadedFile.data;
+    //         }
+    //       }
+    //     }
+
+    //     return {
+    //       ...variant,
+    //       iconColour:
+    //         variant.iconType === IconType.SelectColour
+    //           ? variant.iconColour
+    //           : null,
+    //       iconFile:
+    //         uploaded.iconFile && uploaded.iconFile.id
+    //           ? { connect: uploaded.iconFile }
+    //           : { disconnect: true },
+    //       glbFile: uploaded.glbFile?.id
+    //         ? { connect: uploaded.glbFile }
+    //         : variant.glbFile?.id
+    //           ? { connect: variant.glbFile }
+    //           : undefined,
+    //       usdzFile: uploaded.usdzFile?.id
+    //         ? { connect: uploaded.usdzFile }
+    //         : variant.usdzFile?.id
+    //           ? { connect: variant.usdzFile }
+    //           : undefined,
+    //     };
+    //   }),
+    // );
+
+    // ---------------- DB Operations ----------------
     const toCreate = processedVariants
       .filter((v) => !v.id || !previousIds.has(v.id))
-      .map((v) => ({
-        name: v.name,
-        iconColour: v.iconFile ? null : v.iconColour,
-        iconFile: v.iconFile,
-        glbFile: v.glbFile,
-        usdzFile: v.usdzFile,
+      .map(({ name, iconColour, iconFile, glbFile, usdzFile }) => ({
+        name,
+        iconColour,
+        iconFile,
+        glbFile,
+        usdzFile,
       }));
 
     const toUpdate = processedVariants
       .filter((v) => v.id && previousIds.has(v.id))
-      .map((v) => ({
-        where: { id: v.id! },
-        data: {
-          name: v.name,
-          iconColour: v.iconFile ? null : v.iconColour,
-          iconFile: v.iconFile,
-          glbFile: v.glbFile,
-          usdzFile: v.usdzFile,
-        },
+      .map(({ id, name, iconColour, iconFile, glbFile, usdzFile }) => ({
+        where: { id: id! },
+        data: { name, iconColour, iconFile, glbFile, usdzFile },
       }));
 
     const toDelete = previousVisualiser.variants
       .filter((v) => !updatedIds.has(v.id))
       .map((v) => {
-        if (v.glbFile?.id) fileIdsToDelete.push(v.glbFile.id);
-        if (v.usdzFile?.id) fileIdsToDelete.push(v.usdzFile.id);
-        if (v.iconFile?.id) fileIdsToDelete.push(v.iconFile.id);
+        if (v.glbFile?.id) fileIdsToDelete.add(v.glbFile.id);
+        if (v.usdzFile?.id) fileIdsToDelete.add(v.usdzFile.id);
+        if (v.iconFile?.id) fileIdsToDelete.add(v.iconFile.id);
         return { id: v.id };
       });
-    
+
     await db.productVisualiser.update({
       where: { id: productVisualiser.id },
       data: {
@@ -364,9 +479,7 @@ const updateProductVisualiser = async (
         metricUnit: productVisualiser.metricUnit,
         imperialUnit: productVisualiser.imperialUnit,
         status: productVisualiser.status,
-        thumbnailFile: uploadedThumbnail?.id
-          ? { connect: { id: uploadedThumbnail.id } }
-          : { connect: { id: previousVisualiser.thumbnailId } },
+        thumbnailFile: thumbnailConnect,
         variants: {
           update: toUpdate,
           create: toCreate,
@@ -375,14 +488,16 @@ const updateProductVisualiser = async (
       },
     });
 
-    const [deleteResponse] = await resolveAll([
-      deleteFiles(admin, fileIdsToDelete, {
-        deleteFromDb: false,
-        deleteFromStorage: true,
-      }),
-    ]);
-    if (deleteResponse.error) {
-      throw new Error(deleteResponse.error);
+    if (fileIdsToDelete.size) {
+      const [deleteResponse] = await resolveAll([
+        deleteFiles(admin, Array.from(fileIdsToDelete), {
+          deleteFromDb: true,
+          deleteFromStorage: true,
+        }),
+      ]);
+      if (deleteResponse.error) {
+        throw new Error(deleteResponse.error);
+      }
     }
     return prepareSuccessResponse(
       null,

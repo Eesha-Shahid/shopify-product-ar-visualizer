@@ -84,9 +84,14 @@ export const VariantPreview = ({
             {variants && (
               <VariantSelector
                 options={variants.map((v, index) => ({
-                  label: v.name.trim() !== "" ? v.name : `Unknown [${index}]`,
+                  label: v.name.trim() !== "" ? v.name : "Unknown",
                   value: index,
-                  colour: v.iconType === IconType.SelectColour ? v.iconColour : null,
+                  colour:
+                    v.iconType === IconType.SelectColour ? v.iconColour : null,
+                  image:
+                    v.iconType === IconType.UploadImage
+                      ? (getFileUrl(v.iconFile) ?? null)
+                      : null,
                 }))}
                 selected={selectedIndex}
                 disabled={variants.length === 0}
@@ -106,7 +111,7 @@ export const VariantPreview = ({
             )}
           </s-stack>
         )}
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <div style={{ display: "flex", justifyContent: "center" }}>
           <Footer />
         </div>
       </s-stack>

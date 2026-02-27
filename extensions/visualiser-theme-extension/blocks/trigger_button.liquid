@@ -3,6 +3,7 @@
   class="trigger-button"
   id="outer-trigger"
   style="
+    display: none;
     background-color: {{ block.settings.background_color }};
     color: {{ block.settings.text_color }};
     border-radius: {{ block.settings.corner_radius }}px;
@@ -219,13 +220,23 @@
       colorCircle.style.height = "16px";
       colorCircle.style.borderRadius = "50%";
       colorCircle.style.border = "1px solid #999";
+      colorCircle.style.overflow = "hidden";
+      colorCircle.style.display = "flex";
+      colorCircle.style.alignItems = "center";
+      colorCircle.style.justifyContent = "center";
 
       if (variant.iconColour) {
         colorCircle.style.backgroundColor = variant.iconColour;
+      } else if (variant.iconFile && variant.iconFile.url) {
+        const img = document.createElement("img");
+        img.src = variant.iconFile.url;
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "cover";
+        colorCircle.appendChild(img);
       } else {
         colorCircle.style.backgroundColor = "#f0f0f0";
-        colorCircle.style.position = "relative";
-
+        
         const slash = document.createElement("span");
         slash.style.position = "absolute";
         slash.style.top = "50%";
@@ -260,7 +271,7 @@
     return variants;
   }
 
-  document.addEventListener("DOMContentLoaded", function() {
+  document.addEventListener("DOMContentLoaded", async function() {
     const outerBtn = document.getElementById("outer-trigger");
     const popupModal = document.getElementById("modal-wrapper");
     const outerCloseBtn = document.getElementById("close-btn");
@@ -269,14 +280,12 @@
     const qrModal = document.getElementById("qr-modal-wrapper");
     const innerCloseBtn = document.getElementById("qr-close-btn");
 
+    const variants = await renderVariants();
+    if (!variants || variants.length === 0) return;
+
+    outerBtn.style.display = "inline-flex";
+
     outerBtn.addEventListener("click", async function() {
-      const variants = await renderVariants();
-
-      if (!variants) {
-        alert("This product has no product visualisers.");
-        return;
-      }
-
       popupModal.style.display = "flex";
     });
 

@@ -51,6 +51,7 @@ interface CollectionVisualiserFormProps {
   bannerState: BannerState;
   setBannerState: (paylod: BannerState) => void;
   validation: ValidationResult | null;
+  onBack: () => void;
 }
 
 /* ---------- Exports ---------- */

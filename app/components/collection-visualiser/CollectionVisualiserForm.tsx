@@ -20,7 +20,9 @@ const CollectionVisualiserForm = ({
   bannerState,
   setBannerState,
   validation,
+  onBack,
 }: CollectionVisualiserFormProps) => {
+  const [isLarge, setIsLarge] = useState(false);
   const [errorPayload, setErrorPayload] = useState<ErrorPayload | null>(null);
 
   enum ColumnKey {
@@ -38,9 +40,19 @@ const CollectionVisualiserForm = ({
     }
   }, [validation]);
 
+  useEffect(() => {
+    const handleResize = () => {
+      setIsLarge(window.innerWidth >= 1024);
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const sectionOneMarkup = () => (
     <s-stack rowGap="large-300">
-      <SectionLayout title={data.name} onBack="/app/collection-visualisers">
+      <SectionLayout title={data.name} onBack={onBack}>
         <CustomTextfield
           label="Name"
           currentValue={data.name}
@@ -72,8 +84,9 @@ const CollectionVisualiserForm = ({
             ) as ItemProps[]) ?? []
         }
         emptyPlaceholder={{
-          isVisible: true, 
-          message: "Please add the product visualisers you want to include in this collection visualiser."
+          isVisible: true,
+          message:
+            "Please add the product visualisers you want to include in this collection visualiser.",
         }}
         items={data.visualisers}
         action={{
@@ -112,8 +125,9 @@ const CollectionVisualiserForm = ({
             .filter((p): p is ItemProps => Boolean(p)) as ItemProps[]) ?? []
         }
         emptyPlaceholder={{
-          isVisible: true, 
-          message: "Please select all the pages where you want to display the collection visualiser."
+          isVisible: true,
+          message:
+            "Please select all the pages where you want to display the collection visualiser.",
         }}
         items={data.pages}
         action={{
@@ -137,6 +151,10 @@ const CollectionVisualiserForm = ({
           },
         }}
       />
+      <s-text color="subdued">
+        *Please add the app widget within the store theme to display the product
+        visualiser.
+      </s-text>
     </s-stack>
   );
 
@@ -180,10 +198,19 @@ const CollectionVisualiserForm = ({
           visible={bannerState.visible}
           onDismiss={setBannerState}
         />
-        <s-grid gridTemplateColumns="2fr 1fr" gap="base">
-          {sectionOneMarkup()}
-          {sectionTwoMarkup()}
-        </s-grid>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isLarge ? "row" : "column",
+            gap: "1rem",
+          }}
+        >
+          {/* Left column: 2fr */}
+          <div style={{ flex: 2 }}>{sectionOneMarkup()}</div>
+
+          {/* Right column: 1fr */}
+          <div style={{ flex: 1 }}>{sectionTwoMarkup()}</div>
+        </div>
       </s-stack>
     </Form>
   );

@@ -63,18 +63,21 @@ const VariantList = (props: VariantListProps) => {
         }))}
         currentValue={item.iconType}
         onChange={(value) => {
-          onChange({ iconType: value as IconType })
+          onChange({ iconType: value as IconType });
           if (value === IconType.SelectColour) {
-            onChange({ iconFile: { id: null, url: null }, iconColour: "#ffffff" })
-          }
-          else {
-            onChange({ iconColour: undefined })
+            onChange({
+              iconFile: { id: null, url: null },
+              iconColour: "#ffffff",
+            });
+          } else {
+            onChange({ iconColour: undefined });
           }
         }}
       />
       <s-box paddingBlockStart="base">
         {item.iconType === IconType.UploadImage ? (
           <CustomDropZone
+            id={`variants-${VariantKey.IconFile}-${props.error?.index}`}
             acceptedTypes={[
               AcceptedFileType.PNG,
               AcceptedFileType.JPEG,
@@ -123,6 +126,7 @@ const VariantList = (props: VariantListProps) => {
       </s-stack>
       <s-stack rowGap="large-500">
         <CustomTextfield
+          id={`variants-${VariantKey.Name}-${props.error?.index}`}
           required
           label="Variant Name"
           currentValue={item.name}
@@ -136,6 +140,7 @@ const VariantList = (props: VariantListProps) => {
           }
         />
         <CustomDropZone
+          id={`variants-${VariantKey.GlbFile}-${props.error?.index}`}
           label="Media: GLB File"
           required
           acceptedTypes={[AcceptedFileType.GLB, AcceptedFileType.GLTF]}
@@ -152,6 +157,7 @@ const VariantList = (props: VariantListProps) => {
           }
         />
         <CustomDropZone
+          id={`variants-${VariantKey.UsdzFile}-${props.error?.index}`}
           label="Media: USDZ File (Optional)"
           acceptedTypes={[AcceptedFileType.USDZ]}
           value={item.usdzFile ? (item.usdzFile.url as string) : undefined}
@@ -182,11 +188,15 @@ const VariantList = (props: VariantListProps) => {
     onEdit: () => void;
     onDelete: () => void;
   }) => (
-    <s-clickable
-      borderStyle="solid none none none"
-      border="base"
-      paddingInline="base"
-      paddingBlock="small"
+    <div
+      style={{
+        paddingTop: "1rem",
+        paddingBottom: "1rem",
+        paddingLeft: "1rem",
+        paddingRight: "2rem",
+        borderTopLeftRadius: index === 0 ? "10px" : "0px",
+        borderTopRightRadius: index === 0 ? "10px" : "0px",
+      }}
     >
       <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
         <s-stack
@@ -234,7 +244,7 @@ const VariantList = (props: VariantListProps) => {
           />
         </s-stack>
       </s-grid>
-    </s-clickable>
+    </div>
   );
 
   const listMarkup = () => {
@@ -243,22 +253,19 @@ const VariantList = (props: VariantListProps) => {
     return (
       <>
         {props.variants.map((item, index) => (
-          <s-stack key={item.id}>
+          <div key={item.id}>
             {state.activeId === item.id ? (
-              <>
-                {index >= 1 && <s-divider />}
-                <ActiveItem
-                  item={item}
-                  onChange={(updated) =>
-                    props.setVariants((prev) =>
-                      prev.map((p) =>
-                        p.id === item.id ? { ...p, ...updated } : p,
-                      ),
-                    )
-                  }
-                  onDelete={() => handleChange(item.id, "deleteId")}
-                />
-              </>
+              <ActiveItem
+                item={item}
+                onChange={(updated) =>
+                  props.setVariants((prev) =>
+                    prev.map((p) =>
+                      p.id === item.id ? { ...p, ...updated } : p,
+                    ),
+                  )
+                }
+                onDelete={() => handleChange(item.id, "deleteId")}
+              />
             ) : (
               <InactiveItem
                 index={index}
@@ -267,23 +274,28 @@ const VariantList = (props: VariantListProps) => {
                 onDelete={() => handleChange(item.id, "deleteId")}
               />
             )}
-          </s-stack>
+            {props.variants && index !== props.variants.length - 1 && (
+              <s-divider />
+            )}
+          </div>
         ))}
       </>
     );
   };
 
   const footerMarkup = () => (
-    <s-clickable
-      borderStyle="solid none none none"
-      border="base"
-      paddingInline="base"
-      paddingBlock="small"
-    >
-      <s-button
-        icon="plus-circle"
-        variant={ButtonVariant.Tertiary}
-        accessibilityLabel="Add Action for Variants"
+    <div>
+      {props.variants.length > 0 && <s-divider />}
+      <div
+        style={{
+          paddingLeft: "1.5rem",
+          paddingRight: "1.5rem",
+          paddingTop: "1rem",
+          paddingBottom: "1rem",
+          cursor: "pointer",
+          borderBottomLeftRadius: props.variants.length === 0 ? "12px" : "0px",
+          borderBottomRightRadius: props.variants.length === 0 ? "12px" : "0px",
+        }}
         onClick={() => {
           const newVariant: IVariant & { iconType: IconType } = {
             id:
@@ -310,15 +322,34 @@ const VariantList = (props: VariantListProps) => {
           handleChange(newVariant.id, "activeId");
         }}
       >
-        Add Variants
-      </s-button>
-    </s-clickable>
+        <s-button
+          id="variants"
+          icon="plus-circle"
+          variant={ButtonVariant.Tertiary}
+          accessibilityLabel="Add Action for Variants"
+        >
+          Add Variants
+        </s-button>
+      </div>
+    </div>
   );
 
   return (
     <s-stack rowGap="large-200">
       <Typography type="heading" text="Variants" size="base" />
-      <s-section padding="none">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          borderRadius: "12px",
+          border: `0.66px solid ${
+            props.inlineError ? "rgba(142,11,33,1)" : "rgba(227,227,227,1)"
+          }`,
+          backgroundColor: props.inlineError
+            ? "rgba(254,209,215,1)"
+            : "#ffffff",
+        }}
+      >
         {listMarkup()}
         {footerMarkup()}
         <s-modal id="confirmation-modal" heading={`Delete Variant`}>
@@ -347,7 +378,7 @@ const VariantList = (props: VariantListProps) => {
             Delete
           </s-button>
         </s-modal>
-      </s-section>
+      </div>
     </s-stack>
   );
 };

@@ -172,7 +172,7 @@ export default function ProductVisualisersRoute() {
 
   const actions = {
     primary: {
-      content: "Create New Product Visualsser",
+      content: "Create New Product Visualiser",
       accessibilityLabel: "Create New Product Visualiser",
       onClick: () => {
         const skuLimit = currentPlan ? getVisualiserSkuLimit(currentPlan) : 1;

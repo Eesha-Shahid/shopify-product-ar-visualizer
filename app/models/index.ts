@@ -1,6 +1,7 @@
 import type { Product } from "@shopify/app-bridge-react";
 import type { GeneralSettings, PageSettings } from "@prisma/client";
 import type { 
+  IconType,
   ImperialUnit, 
   MetricUnit, 
   PlanType, 
@@ -33,6 +34,7 @@ export interface IVariant {
  usdzFile?: CustomFile| null;
  iconFile: CustomFile | null;
  iconColour: string;
+ iconType: IconType;
 }
 
 export type Tone = `${ToneValue}`;

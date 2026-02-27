@@ -62,10 +62,6 @@ const ModelViewer = ({
   );
 
   useEffect(() => {
-    console.log({ title, source, showDimensions, currentUnit });
-  }, [source]);
-
-  useEffect(() => {
     const modelViewer = modelViewerRef.current;
     if (!modelViewer) return;
 
@@ -285,13 +281,17 @@ const ModelViewer = ({
       elements.forEach((el) =>
         el?.classList.toggle("hide", !state.dimensionVisible),
       );
+      renderSVG();
     };
 
     modelViewer.addEventListener("load", setupDimensions);
     modelViewer.addEventListener("camera-change", renderSVG);
 
-    setupDimensions();
-    toggleVisibility();
+    // ✅ Defer so React has time to render the hotspot buttons into the DOM
+    setTimeout(() => {
+      setupDimensions();
+      toggleVisibility();
+    }, 0);
 
     return () => {
       modelViewer.removeEventListener("load", setupDimensions);
@@ -315,15 +315,22 @@ const ModelViewer = ({
           style={{
             background: "white",
             borderRadius: "0.5rem",
-            width: "92%",
-            maxHeight: "92%",
-            maxWidth: "450px",
+            width: "100%",
+            maxHeight: "100%",
+            // maxWidth: "450px",
             overflowY: "auto",
             padding: "15px",
           }}
         >
           <s-stack gap="small" alignItems="center">
-            <s-grid gridTemplateColumns="1fr auto 1fr" alignItems="center">
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr auto 1fr",
+                alignItems: "center",
+                width: "100%",
+              }}
+            >
               {/* Left column (empty) */}
               <div />
 
@@ -335,18 +342,19 @@ const ModelViewer = ({
               {/* Right column with button */}
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <s-button
+                  type="button"
                   variant="tertiary"
                   onClick={() => handleChange(false, "infoVisible")}
                 >
                   ✕
                 </s-button>
               </div>
-            </s-grid>
+            </div>
 
             <s-divider />
 
             {/* Section 1 */}
-            <s-stack gap="small">
+            <div style={{ display: 'flex', flexDirection: 'column', width: "100%", gap: '1rem' }}>
               <s-heading>Object Manipulation</s-heading>
               <InlineBanner tone={ToneValue.Info}>
                 <s-paragraph>
@@ -360,12 +368,12 @@ const ModelViewer = ({
                 alt="tap-hold-finger"
                 style={{ width: "60%", margin: "0 auto", display: "block" }}
               />
-            </s-stack>
+            </div>
 
             <s-divider />
 
             {/* Section 2 */}
-            <s-stack gap="small">
+            <div style={{ display: 'flex', flexDirection: 'column', width: "100%", gap: '1rem' }}>
               <s-heading>Object Rotation</s-heading>
               <InlineBanner tone={ToneValue.Info}>
                 <s-paragraph>
@@ -379,7 +387,7 @@ const ModelViewer = ({
                 alt="tap-rotate-finger"
                 style={{ width: "60%", margin: "0 auto", display: "block" }}
               />
-            </s-stack>
+            </div>
 
             <s-divider />
 
@@ -555,6 +563,7 @@ const ModelViewer = ({
     info: (
       <div className="inline-container">
         <button
+          type="button"
           className="centered-container font-md pointer"
           onClick={() => handleChange(true, "infoVisible")}
           onMouseEnter={() => handleChange(true, "infoHover")}
@@ -595,6 +604,7 @@ const ModelViewer = ({
     ),
     dimension: (
       <button
+        type="button"
         className="dimension centered-container font-md pointer"
         onClick={() => handleChange((v: boolean) => !v, "dimensionVisible")}
         style={{

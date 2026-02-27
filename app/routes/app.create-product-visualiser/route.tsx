@@ -17,7 +17,7 @@ import {
   IconType,
 } from "app/constants/enums";
 import { PageLayout, ProductVisualiserForm } from "app/components";
-import { capitalize, prepareFailedResponse, resolveAll } from "app/utils";
+import { capitalize, parseError, prepareFailedResponse, resolveAll } from "app/utils";
 import { createProductVisualiser, getProductList } from "app/api";
 
 // Types
@@ -124,10 +124,6 @@ export default function CreateProductVisualiser() {
     "routes/app",
   ) as IRootData;
 
-  useEffect(() => {
-    console.log({ state: navigation.state });
-  }, [navigation.state]);
-
   const [formState, setFormState] = useState<ProductVisualiserFormState>({
     name: "",
     metricUnit: generalSettings
@@ -213,10 +209,12 @@ export default function CreateProductVisualiser() {
     const validation = ProductVisualiserSchema.safeParse(formState);
     if (!validation.success) {
       handleChange(validation, "validation");
+      let errorPayload = parseError(validation);
+      const { error } = errorPayload;
       shopify.toast.show(
-        "Couldn’t save. Please fix the errors on the page and try again.",
+        `Couldn’t save. ${error}`,
         {
-          duration: 3000,
+          duration: 5000,
           isError: true,
         },
       );
@@ -290,9 +288,9 @@ export default function CreateProductVisualiser() {
   useEffect(() => {
     if (actionData?.error) {
       shopify.toast.show(
-        "Couldn’t save. Please fix the errors on the page and try again.",
+        `Couldn’t save. ${actionData?.error}`,
         {
-          duration: 3000,
+          duration: 5000,
           isError: true,
         },
       );
@@ -312,7 +310,7 @@ export default function CreateProductVisualiser() {
           },
           "bannerState",
         );
-      }, 3000);
+      }, 5000);
 
       return () => clearTimeout(timeout);
     }
@@ -324,12 +322,13 @@ export default function CreateProductVisualiser() {
       accessibilityLabel: "Save action label",
       onClick: () => handleSubmit(),
       loading: isSubmitting,
+      disabled: !isDirty
     },
     secondary: {
       content: "Discard",
       accessibilityLabel: "Discard action label",
       onClick: () => handleDiscard(),
-      disabled: isSubmitting,
+      disabled: isSubmitting || !isDirty,
     },
   };
 
@@ -347,6 +346,7 @@ export default function CreateProductVisualiser() {
         validation={state.validation}
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
+        onBack={handleDiscard}
       />
       <div style={{ display: "none" }}>
         <s-button

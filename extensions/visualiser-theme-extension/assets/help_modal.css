@@ -40,6 +40,7 @@
   flex-direction: column;
   top: 10%; 
   right: 10%;
+  gap: 8px;
   max-width: unset;
   transform: unset;
   pointer-events: auto;
@@ -125,16 +126,46 @@
   margin-left: 10px;
 }
 
+.unit-dropdown select {
+  padding: 6px 30px 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  background-color: #fff;
+  font-size: 14px;
+  color: #333;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  cursor: pointer;
+
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24"><path fill="%23666" d="M7 10l5 5 5-5z"/></svg>');
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 20px;
+}
+
+/* Optional: hover/focus styles */
+.unit-dropdown select:hover,
+.unit-dropdown select:focus {
+  border-color: #666;
+  background-color: #f9f9f9;
+}
+
 #info-button {
-  background-color:  #ffffff;
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  width: 100% !important;
   padding: 4px;
   border-radius: 8px;
   gap: 10px;
   width: max-content;
   padding: 0px !important;
+  cursor: pointer;
 }
 
-#dimension-toggle {
+#product-visualiser-dimension-toggle, #collection-visualiser-dimension-toggle {
   cursor: pointer;
   width: 36px;
   height: 36px;
@@ -142,20 +173,20 @@
   align-items: center;
   justify-content: center;
   background-color: #ffffff;
-  border-radius: 8px;
+  border-radius: 50%;
   padding: 4px;
   transition: background-color 0.2s;
 }
 
-#dimension-toggle:hover {
+#product-visualiser-dimension-toggle:hover, #collection-visualiser-dimension-toggle:hover {
   background-color: #ffffff; 
 }
 
-#dimension-toggle.inactive svg path {
+#product-visualiser-dimension-toggle.inactive svg path, #collection-visualiser-dimension-toggle.inactive svg path {
   fill: #999; /* dim color when off */
 }
 
-#dimension-toggle svg {
+#product-visualiser-dimension-toggle svg, #collection-visualiser-dimension-toggle svg {
   width: 24px;
   height: 24px;
   fill: #000; /* default color */

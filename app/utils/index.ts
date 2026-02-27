@@ -160,7 +160,6 @@ export function getFileUrl(
 ): string | undefined {
   if (!file) return undefined;
 
-  // const url = (file as CustomFile)?.url ?? file;
   const url = (file as CustomFile)?.url;
 
   if (!url) return undefined;
@@ -217,4 +216,14 @@ export const parseError = <T>(
   }
 
   return { key, error, field, index };
+};
+
+export const scrollToError = (field?: string) => {
+  if (!field) return;
+
+  const el = document.getElementById(field);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    (el as HTMLElement).focus?.();
+  }
 };

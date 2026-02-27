@@ -81,6 +81,7 @@ interface CustomComboBoxProps {
 }
 
 interface CustomDropZoneProps {
+  id?: string;
   label?: string;
   required?: boolean;
   value?: File | string;
@@ -619,6 +620,7 @@ interface CustomTabsProps {
 }
 
 interface CustomTextfieldProps {
+  id?: string;
   label?: string;
   detail?: string;
   type?: "text" | "number" | "textarea" | "email" | "tel";
@@ -671,7 +673,7 @@ interface PageAction {
 interface SectionLayoutProps {
   title?: string;
   children: React.ReactNode;
-  onBack?: string;
+  onBack?: () => void;
 }
 
 interface PageLayoutProps {

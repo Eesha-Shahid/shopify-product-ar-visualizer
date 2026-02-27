@@ -52,22 +52,27 @@ const VisualiserCarousel = ({ visualisers, variant }: VisualiserCarouselProps) =
   };
 
   const renderThumbs = (children: React.ReactNode[]) => {
-    return visualisers.value.map((visualiser, index) => {
-      return (
+  return visualisers.value.map((visualiser, index) => {
+    return (
+      <div
+        key={index}
+        style={{
+          width: '95%',
+          height: '95%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: '0.5rem',
+        }}
+      >
         <img
-          key={index}
           src={getFileUrl(visualiser.thumbnailFile) ?? ""}
           alt={`Thumbnail ${index + 1}`}
-          style={{ 
-            width: '100%', 
-            height: '100%', 
-            objectFit: 'cover',
-            borderRadius: '0.5rem'
-          }}
         />
-      );
-    });
-  };
+      </div>
+    );
+  });
+};
 
   return (
     <Carousel

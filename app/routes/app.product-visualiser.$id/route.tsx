@@ -28,7 +28,12 @@ import {
   updateProductVisualiser,
 } from "app/api";
 import { PageLayout, ProductVisualiserForm } from "app/components";
-import { capitalize, prepareFailedResponse, resolveAll } from "app/utils";
+import {
+  capitalize,
+  parseError,
+  prepareFailedResponse,
+  resolveAll,
+} from "app/utils";
 
 // Types
 import type { ActionFunction, LoaderFunction } from "react-router";
@@ -284,26 +289,19 @@ export default function ProductVisualiser() {
     const validation = ProductVisualiserSchema.safeParse(editedData);
     if (!validation.success) {
       handleChange(validation, "validation");
-      shopify.toast.show(
-        "Couldn’t save. Please fix the errors on the page and try again.",
-        {
-          duration: 3000,
-          isError: true,
-        },
-      );
+      let errorPayload = parseError(validation);
+      const { error } = errorPayload;
+      shopify.toast.show(`Couldn’t save. ${error}`, {
+        duration: 5000,
+        isError: true,
+      });
       return;
     }
 
     if (!editedData) return;
 
-    const {
-      name,
-      status,
-      metricUnit,
-      imperialUnit,
-      thumbnailFile,
-      variants,
-    } = editedData;
+    const { name, status, metricUnit, imperialUnit, thumbnailFile, variants } =
+      editedData;
 
     const formData = new FormData();
     formData.append("formAction", "save");
@@ -412,21 +410,17 @@ export default function ProductVisualiser() {
   useEffect(() => {
     if (actionData?.success) {
       shopify.toast.show(actionData.message, {
-        duration: 3000,
+        duration: 5000,
       });
       setState((prev) => ({
         ...prev,
         initialData: editedData,
       }));
-    }
-    else if (actionData?.error) {
-      shopify.toast.show(
-        "Couldn’t save. Please fix the errors on the page and try again.",
-        {
-          duration: 3000,
-          isError: true,
-        },
-      );
+    } else if (actionData?.error) {
+      shopify.toast.show(`Couldn’t save. ${actionData?.error}`, {
+        duration: 5000,
+        isError: true,
+      });
       handleChange(
         {
           content: actionData.error as string,
@@ -443,7 +437,7 @@ export default function ProductVisualiser() {
           },
           "bannerState",
         );
-      }, 3000);
+      }, 5000);
 
       return () => clearTimeout(timeout);
     }
@@ -485,7 +479,7 @@ export default function ProductVisualiser() {
         content: "Discard",
         accessibilityLabel: "Discard action label",
         onClick: () => handleDiscard(),
-        disabled:  isSaving || isDeleting,
+        disabled: isSaving || isDeleting || !isDirty,
       },
       {
         content: "Delete ",
@@ -493,7 +487,7 @@ export default function ProductVisualiser() {
         accessibilityLabel: "Delete action label",
         commandFor: "delete-modal",
         loading: isDeleting,
-        disabled: isSaving
+        disabled: isSaving,
       },
     ],
   };
@@ -518,6 +512,7 @@ export default function ProductVisualiser() {
         validation={state.validation}
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
+        onBack={handleDiscard}
       />
       <DeleteModal />
       <div style={{ display: "none" }}>

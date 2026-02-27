@@ -244,7 +244,7 @@ export default function CreateCollectionVisualiser() {
       content: "Discard",
       accessibilityLabel: "Discard action label",
       onClick: () => handleDiscard(),
-      disabled: isSubmitting,
+      disabled: isSubmitting || !isDirty,
     },
   };
 
@@ -262,6 +262,7 @@ export default function CreateCollectionVisualiser() {
         validation={state.validation}
         bannerState={state.bannerState}
         setBannerState={(value) => handleChange(value, "bannerState")}
+        onBack={handleDiscard}
       />
       <div style={{ display: "none" }}>
         <s-button

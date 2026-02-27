@@ -6,6 +6,7 @@ import { CustomDropZoneProps } from "./types";
 import { CustomInlineError, Typography } from "..";
 
 const CustomDropZone = ({
+  id,
   label,
   required = false,
   acceptedTypes,

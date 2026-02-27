@@ -212,8 +212,6 @@ export default function Plans() {
     },
   ]);
 
-  console.log({ planMap, currentPlan })
-
   const handleChange = useCallback((value: unknown, fieldName: string) => {
     setModal((prev) => ({ ...prev, [fieldName]: value }));
   }, []);

@@ -183,7 +183,6 @@ const fileStatusPoll = async (
     const fileResponse = await fetchFile(admin, fileId, "status");
     const fileObj = await fileResponse.json();
     const { status } = fileObj.data;
-    console.log({ status });
     if (status === FileUploadStatus.FAILED) {
       return prepareFailedResponse(
         "File Failed to Upload",
@@ -219,8 +218,6 @@ const uploadToStorage = async (
     } else {
       throw new HttpError("No File to Upload", 400);
     }
-
-    console.log({ file });
 
     const config = {
       resourceType: resourceTypeMap[uploadType],

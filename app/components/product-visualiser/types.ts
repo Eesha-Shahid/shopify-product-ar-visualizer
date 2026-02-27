@@ -33,11 +33,13 @@ interface ProductVisualiserFormProps {
   bannerState: BannerState;
   setBannerState: (paylod: BannerState) => void;
   validation: ValidationResult | null;
+  onBack: () => void;
 }
 
 interface VariantListProps {
   variants: (IVariant & { iconType: IconType })[];
   setVariants: React.Dispatch<React.SetStateAction<(IVariant & { iconType: IconType })[]>>;
+  inlineError?: boolean;
   error?: Omit<ErrorPayload, "field" | "index"> & {
     field: string;
     index: number;

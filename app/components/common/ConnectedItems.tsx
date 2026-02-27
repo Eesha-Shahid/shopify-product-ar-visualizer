@@ -38,7 +38,9 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
   );
 
   useEffect(() => {
-    modalRef.current = document.getElementById(`connect-modal-${props.id}`) as any;
+    modalRef.current = document.getElementById(
+      `connect-modal-${props.id}`,
+    ) as any;
   }, []);
 
   const openModal = useCallback(() => {
@@ -197,7 +199,7 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
             icon="search"
             placeholder={state.query.placeholder}
             currentValue={state.query.items}
-            onChange={(value: string) =>
+            onInput={(value: string) =>
               setState((prev) => ({
                 ...prev,
                 query: {
@@ -317,6 +319,9 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
                       </s-stack>
                     </s-grid>
                   </s-clickable>
+                  {item.disabled &&
+                    (state.items.filtered[index + 1] &&
+                    state.items.filtered[index + 1].disabled) && <s-divider />}
                 </>
               ))}
             </s-stack>

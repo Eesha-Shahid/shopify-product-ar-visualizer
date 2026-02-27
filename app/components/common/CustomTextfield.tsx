@@ -5,6 +5,7 @@ import PhoneInput from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 
 const CustomTextfield: React.FC<CustomTextfieldProps> = ({
+  id,
   label,
   detail,
   currentValue,
@@ -63,6 +64,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
               <s-stack rowGap="small">
                 <s-stack maxInlineSize="140px">
                   <s-number-field
+                    id={id}
                     autocomplete="off"
                     required={required}
                     value={currentValue}
@@ -86,6 +88,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
           <>
             {renderField(
               <s-number-field
+                id={id}
                 autocomplete="off"
                 required={required}
                 value={currentValue}
@@ -110,6 +113,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
       <>
         {renderField(
           <s-email-field
+            id={id}
             autocomplete="off"
             placeholder={placeholder}
             value={currentValue}
@@ -126,6 +130,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
       <>
         {renderField(
           <s-text-area
+            id={id}
             autocomplete="off"
             required={required}
             error={error}
@@ -175,6 +180,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
             <s-stack rowGap="small">
               <s-stack maxInlineSize="200px">
                 <s-text-field
+                  id={id}
                   autocomplete="off"
                   required={required}
                   value={currentValue}
@@ -197,6 +203,7 @@ const CustomTextfield: React.FC<CustomTextfieldProps> = ({
         <>
           {renderField(
             <s-text-field
+              id={id}
               autocomplete="off"
               required={required}
               value={currentValue}
