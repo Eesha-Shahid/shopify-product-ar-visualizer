@@ -121,6 +121,7 @@ const CustomComboBox = ({ label, placeholder, options, selectedOptions, onChange
             error={error}
             value={query}
             readOnly={false}
+            autocomplete="off"
           />
         </s-clickable>
       </s-stack>

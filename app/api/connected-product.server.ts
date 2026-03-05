@@ -42,7 +42,7 @@ const getProductList = async(admin: AdminApiContext, visualiserID?: number): Pro
           vendor: product.vendor
         }))
     );
-  
+
     if (visualiserID) {
       const [connectedProducts] = await resolveAll([
         getOtherConnectedProducts(visualiserID),
@@ -51,6 +51,7 @@ const getProductList = async(admin: AdminApiContext, visualiserID?: number): Pro
         !connectedProducts.data.some((connectedProduct: ConnectedProduct) => String(connectedProduct.id) === String(product.id))
       );
     }
+    
     return prepareSuccessResponse(products, "Product List Fetched Successfully")
   } catch (error) {
     return prepareFailedResponse(error, "Failed to Fetch Product List Fetched Successfully")

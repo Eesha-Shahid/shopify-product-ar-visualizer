@@ -99,7 +99,7 @@ const VisualiserCarousel = ({
           currentUnit={{
             metric: visualiser.metricUnit,
             imperial: visualiser.imperialUnit,
-            decimal: (generalSettings.decimalUnit as 0 | 1 | 2 | 3) ?? 0,
+            decimal: (generalSettings?.decimalUnit as 0 | 1 | 2 | 3) ?? 0,
           }}
         />
       ))}

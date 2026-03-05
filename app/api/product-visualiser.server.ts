@@ -26,9 +26,9 @@ const getProductVisualisers = async (shop: string): Promise<Response> => {
     const data = await db.productVisualiser.findMany({
       where: {
         shop: shop,
-        status: {
-          not: StatusType.Disabled,
-        },
+        // status: {
+        //   not: StatusType.Disabled,
+        // },
       },
       include: {
         connectedProducts: true,

@@ -53,7 +53,6 @@ const getCollectionVisualiserByPageId = async (
     const pageResponse = await getPageSettingsByID(shop, pageID)
     const pageResult = await pageResponse.json();
     if (pageResult.error) throw new HttpError(pageResult.error, pageResponse.status)
-    // const { data: collectionVisualiser } = pageResult;
     const visualiserID = pageResult.data.collectionVisualiser.id;
 
     if (!visualiserID) {
@@ -64,7 +63,7 @@ const getCollectionVisualiserByPageId = async (
     }
 
     const res = await db.collectionVisualiser.findFirst({
-      where: { id: visualiserID, status: StatusType.Active },
+      where: { id: visualiserID, status: StatusType.Active,  },
       include: {
         productVisualisers: {
           include: {
@@ -84,8 +83,9 @@ const getCollectionVisualiserByPageId = async (
         },
       },
     });
-    const collectionVisualiser =
-      res && res?.productVisualisers ? res?.productVisualisers : null;
+    const collectionVisualiser = res?.productVisualisers
+      ?.filter(pv => pv.productVisualiser?.status === StatusType.Active)
+      || null;
     return prepareSuccessResponse(
       collectionVisualiser,
       "Collection Visualiser Fetched Successfully",

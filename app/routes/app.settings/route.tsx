@@ -107,11 +107,14 @@ export default function Settings() {
   const { generalSettings } = useLoaderData<{
     generalSettings: IGeneralSettings;
   }>();
-  const [savedSettings, setSavedSettings] =
-    useState<SettingsData>(generalSettings);
+  const [savedSettings, setSavedSettings] = useState<SettingsData>(
+    generalSettings ?? defaultSettings,
+  );
 
   const isSubmitting =
     ["submitting"].includes(fetcher.state) && fetcher.formMethod === "POST";
+  const isSaving =
+    isSubmitting && fetcher.formData?.get("formAction") === "save";
 
   const [currentSettings, setCurrentSettings] = useState<SettingsData>(
     generalSettings ?? defaultSettings,
@@ -128,14 +131,16 @@ export default function Settings() {
   );
 
   useEffect(() => {
+    if (!isDirty) return;
     if (blocker.state === "blocked") {
       const openBtn = document.getElementById("open-unsaved-modal") as any;
       openBtn?.click();
     }
-  }, [blocker.state]);
+  }, [blocker.state, isDirty]);
 
   const handleSubmit = () => {
     const formData = new FormData();
+    formData.append("formAction", "save");
     for (const [key, value] of Object.entries(currentSettings)) {
       formData.append(key, String(value));
     }
@@ -243,7 +248,8 @@ export default function Settings() {
         content: "Save",
         accessibilityLabel: "Save action label",
         onClick: handleSubmit,
-        loading: isSubmitting,
+        loading: isSaving,
+        disabled: !isDirty
       }}
     >
       <Form>
