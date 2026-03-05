@@ -654,7 +654,7 @@ const ModelViewer = ({
   if (!source) {
     return (
       <CustomEmptyState
-        keyword="No 3D model available!"
+        title="No 3D model available!"
         message="Please add a 3D model."
       />
     );

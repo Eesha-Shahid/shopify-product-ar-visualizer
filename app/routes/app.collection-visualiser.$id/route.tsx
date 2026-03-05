@@ -1,4 +1,4 @@
-import { StatusType, ToneValue, ButtonVariant } from "app/constants/enums";
+import { StatusType, ToneValue, ButtonVariant, IconType } from "app/constants/enums";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HttpError } from "app/utils/error";
 import { CollectionVisualiserForm, PageLayout } from "app/components";
@@ -10,6 +10,7 @@ import {
   useSubmit,
   useActionData,
   useBeforeUnload,
+  useBlocker,
 } from "react-router";
 import {
   getProductVisualisers,
@@ -170,6 +171,12 @@ export default function CollectionVisualiser() {
                 ...visualiser,
                 title: visualiser.name,
                 url: visualiser.thumbnailFile?.url as string,
+                variants: visualiser.variants.map((variant) => ({
+                  ...variant,
+                  iconType: variant.iconFile?.url
+                    ? IconType.UploadImage
+                    : IconType.SelectColour,
+                })),
               })) ?? [],
             connectedVisualisers: collectionVisualiser.productVisualisers.map(
               (visualiser) => (visualiser as any).productVisualiserId,
@@ -201,13 +208,17 @@ export default function CollectionVisualiser() {
     [editedData, state.initialData],
   );
 
-  // Warn on browser unload
-  useBeforeUnload((event) => {
-    if (isDirty) {
-      event.preventDefault();
-      event.returnValue = "";
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  useEffect(() => {
+    if (blocker.state === "blocked") {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
     }
-  });
+  }, [blocker.state]);
 
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof CollectionVisualiserState | string) => {
@@ -269,12 +280,7 @@ export default function CollectionVisualiser() {
   };
 
   const handleDiscard = () => {
-    if (isDirty) {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
-      openBtn?.click();
-    } else {
-      navigate("/app/collection-visualisers");
-    }
+    navigate("/app/collection-visualisers");
   };
 
   useEffect(() => {
@@ -405,6 +411,9 @@ export default function CollectionVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
+          onClick={() => {
+            if (blocker.state === "blocked") blocker.reset();
+          }}
         >
           Cancel
         </s-button>
@@ -412,9 +421,15 @@ export default function CollectionVisualiser() {
           slot="primary-action"
           tone={ToneValue.Critical}
           variant={ButtonVariant.Primary}
-          onClick={() => navigate("/app/collection-visualisers")}
           commandFor="unsaved-modal-settings"
           command="--hide"
+          onClick={() => {
+            if (blocker.state === "blocked") {
+              blocker.proceed();
+            } else {
+              handleDiscard();
+            }
+          }}
         >
           Leave
         </s-button>

@@ -6,7 +6,7 @@ import {
   redirect,
   useSubmit,
   useActionData,
-  useBeforeUnload,
+  useBlocker,
 } from "react-router";
 import {
   ImperialUnit,
@@ -176,13 +176,17 @@ export default function CreateProductVisualiser() {
     [formState, state.initialData],
   );
 
-  // Warn on browser unload
-  useBeforeUnload((event) => {
-    if (isDirty) {
-      event.preventDefault();
-      event.returnValue = "";
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  useEffect(() => {
+    if (blocker.state === "blocked") {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
     }
-  });
+  }, [blocker.state]);
 
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof ProductVisualiserState | string) => {
@@ -277,12 +281,7 @@ export default function CreateProductVisualiser() {
   };
 
   const handleDiscard = () => {
-    if (isDirty) {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
-      openBtn?.click();
-    } else {
-      navigate("/app/product-visualisers");
-    }
+    navigate("/app/product-visualisers");
   };
 
   useEffect(() => {
@@ -364,6 +363,9 @@ export default function CreateProductVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
+          onClick={() => {
+            if (blocker.state === "blocked") blocker.reset();
+          }}
         >
           Cancel
         </s-button>
@@ -371,7 +373,13 @@ export default function CreateProductVisualiser() {
           slot="primary-action"
           tone={ToneValue.Critical}
           variant={ButtonVariant.Primary}
-          onClick={() => navigate("/app/product-visualisers")}
+          onClick={() => {
+            if (blocker.state === "blocked") {
+              blocker.proceed();
+            } else {
+              handleDiscard();
+            }
+          }}
           commandFor="unsaved-modal-settings"
           command="--hide"
         >

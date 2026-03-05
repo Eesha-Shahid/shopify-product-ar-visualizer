@@ -6,7 +6,7 @@ import {
   useLoaderData,
   redirect,
   useActionData,
-  useBeforeUnload,
+  useBlocker,
 } from "react-router";
 import { CollectionVisualiserForm, PageLayout } from "app/components";
 import {
@@ -17,7 +17,12 @@ import {
 } from "app/api";
 
 import { prepareFailedResponse, resolveAll } from "app/utils";
-import { StatusType, ButtonVariant, ToneValue } from "app/constants/enums";
+import {
+  StatusType,
+  ButtonVariant,
+  ToneValue,
+  IconType,
+} from "app/constants/enums";
 import { CollectionVisualiserSchema } from "app/definitions/validators/collection-visualiser";
 
 // Types
@@ -114,6 +119,12 @@ export default function CreateCollectionVisualiser() {
         ...visualiser,
         title: visualiser.name,
         url: visualiser.thumbnailFile?.url as string,
+        variants: visualiser.variants.map((variant) => ({
+          ...variant,
+          iconType: variant.iconFile?.url
+            ? IconType.UploadImage
+            : IconType.SelectColour,
+        })),
       })) ?? [],
     connectedVisualisers: [],
     pages:
@@ -141,13 +152,17 @@ export default function CreateCollectionVisualiser() {
     [formState, state.initialData],
   );
 
-  // Warn on browser unload
-  useBeforeUnload((event) => {
-    if (isDirty) {
-      event.preventDefault();
-      event.returnValue = "";
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  useEffect(() => {
+    if (blocker.state === "blocked") {
+      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      openBtn?.click();
     }
-  });
+  }, [blocker.state]);
 
   const handleChange = useCallback(
     (value: unknown, fieldName: keyof CollectionVisualiserState | string) => {
@@ -193,12 +208,7 @@ export default function CreateCollectionVisualiser() {
   };
 
   const handleDiscard = () => {
-    if (isDirty) {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
-      openBtn?.click();
-    } else {
-      navigate("/app/collection-visualisers");
-    }
+    navigate("/app/collection-visualisers");
   };
 
   useEffect(() => {
@@ -238,7 +248,7 @@ export default function CreateCollectionVisualiser() {
       accessibilityLabel: "Save action label",
       onClick: handleSubmit,
       loading: isSubmitting,
-      disabled: !isDirty
+      disabled: !isDirty,
     },
     secondary: {
       content: "Discard",
@@ -255,7 +265,7 @@ export default function CreateCollectionVisualiser() {
       primaryAction={actions.primary}
       secondaryAction={actions.secondary}
     >
-      <s-divider/>
+      <s-divider />
       <CollectionVisualiserForm
         data={formState}
         setData={setFormState}
@@ -280,6 +290,9 @@ export default function CreateCollectionVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
+          onClick={() => {
+            if (blocker.state === "blocked") blocker.reset();
+          }}
         >
           Cancel
         </s-button>
@@ -287,9 +300,15 @@ export default function CreateCollectionVisualiser() {
           slot="primary-action"
           tone={ToneValue.Critical}
           variant={ButtonVariant.Primary}
-          onClick={() => navigate("/app/collection-visualisers")}
           commandFor="unsaved-modal-settings"
           command="--hide"
+          onClick={() => {
+            if (blocker.state === "blocked") {
+              blocker.proceed();
+            } else {
+              handleDiscard();
+            }
+          }}
         >
           Leave
         </s-button>

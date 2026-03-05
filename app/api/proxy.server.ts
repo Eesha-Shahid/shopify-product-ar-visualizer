@@ -4,23 +4,28 @@ import {
   prepareFailedResponse,
 } from "app/utils";
 import db from "app/db.server";
-import { getPageSettingsByID, getConnectedProductById } from "app/api";
+import { getPageSettingsByID, getProductVisualiserByProductId } from "app/api";
 import { HttpError } from "app/utils/error";
+import { StatusType } from "app/constants/enums";
 
 const getVariantsByProductId = async (shop: string, productID: string) => {
   try {
     if (!shop) throw new HttpError("Unauthorized Access", 401);
-    if (!productID) {
-      throw new HttpError("Missing product ID", 400);
+    if (!productID) throw new HttpError("Missing product ID", 400);
+
+    const [visualiserResponse] = await resolveAll([ getProductVisualiserByProductId(productID) ]);
+
+    if (visualiserResponse.error) {
+      throw new HttpError(visualiserResponse.error);
     }
-    const connectedProductResponse = await getConnectedProductById(productID);
-    const connectedProduct = await connectedProductResponse.json();
-    if (!connectedProductResponse.ok) {
-      throw new HttpError(connectedProduct.error, connectedProductResponse.status)
-    }
-    const variants = connectedProduct.data
-      ? connectedProduct.data.productVisualiser.variants
-      : null;
+
+    const { data: visualiser } = visualiserResponse;
+
+    const variants =
+      visualiser && visualiser.status === StatusType.Active
+        ? visualiser.variants
+        : [];
+
     return prepareSuccessResponse(
       variants,
       "Product Visualiser Fetched Successfully",
@@ -29,7 +34,10 @@ const getVariantsByProductId = async (shop: string, productID: string) => {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status);
     }
-    return prepareFailedResponse(error, "Failed to Fetch Product Visualiser");
+    return prepareFailedResponse(
+      error instanceof Error ? error.message : String(error),
+      "Failed to Fetch Product Visualiser",
+    );
   }
 };
 
@@ -42,8 +50,11 @@ const getCollectionVisualiserByPageId = async (
     if (!pageID) {
       throw new HttpError("Missing page ID", 400);
     }
-    const [pagesResponse] = await resolveAll([getPageSettingsByID(shop, pageID)]);
-    const visualiserID = pagesResponse.data.collectionVisualiser.id;
+    const pageResponse = await getPageSettingsByID(shop, pageID)
+    const pageResult = await pageResponse.json();
+    if (pageResult.error) throw new HttpError(pageResult.error, pageResponse.status)
+    // const { data: collectionVisualiser } = pageResult;
+    const visualiserID = pageResult.data.collectionVisualiser.id;
 
     if (!visualiserID) {
       return prepareSuccessResponse(
@@ -53,7 +64,7 @@ const getCollectionVisualiserByPageId = async (
     }
 
     const res = await db.collectionVisualiser.findFirst({
-      where: { id: visualiserID },
+      where: { id: visualiserID, status: StatusType.Active },
       include: {
         productVisualisers: {
           include: {

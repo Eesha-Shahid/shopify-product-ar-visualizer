@@ -36,7 +36,7 @@ export const resolveAll = async (promises: Promise<Response>[]) => {
   return await Promise.all(responses.map((r) => r.json()));
 };
 
-const getStatusText = (status: number): string => {
+export const getStatusText = (status: number): string => {
   switch (status) {
     case 400:
       return "Bad Request";

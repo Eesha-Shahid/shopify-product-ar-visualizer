@@ -6,13 +6,21 @@ import {
 
 import { BlockHandle } from "app/constants/enums";
 import { authenticate } from "app/shopify.server";
-import { prepareFailedResponse } from "app/utils";
+import { getStatusText, prepareFailedResponse } from "app/utils";
+import { error, log } from "app/utils/logger";
 
 // Types
 import { LoaderFunction, LoaderFunctionArgs } from "react-router";
 
-export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) => {
+export const loader: LoaderFunction = async ({
+  request,
+}: LoaderFunctionArgs) => {
+  const ctx = "proxy.tsx";
   const { session, storefront } = await authenticate.public.appProxy(request);
+  log(ctx, "Incoming App Proxy Request", {
+    shop: session?.shop,
+    host: request.headers.get("host"),
+  });
 
   if (!session || !storefront) {
     return prepareFailedResponse("You are not authorized", null, 401);
@@ -34,22 +42,32 @@ export const loader: LoaderFunction = async ({ request }: LoaderFunctionArgs) =>
     blockID.includes(handle),
   );
 
+  const errMsg = `Failed To Fetch ${match === BlockHandle.COLLECTION_VISUALISER ? "Collection" : "Product"} Visualiser`;
+
   switch (match) {
     case BlockHandle.PRODUCT_VISUALISER:
     case BlockHandle.TRIGGER_BUTTON:
       const productID = url.searchParams.get("productID");
       if (!productID) {
-        return prepareFailedResponse("Missing Product ID", null, 400);
+        const err = "Missing Product ID";
+        error(ctx, errMsg, `${err} ${400} ${getStatusText(400)}`);
+        return prepareFailedResponse(err, null, 400);
       }
       return await getVariantsByProductId(session.shop, productID as string);
 
     case BlockHandle.COLLECTION_VISUALISER:
       const pageID = url.searchParams.get("pageID");
       if (!pageID) {
-        return prepareFailedResponse("Missing Page ID", null, 400)    
+        const err = "Missing Page ID";
+        error(ctx, errMsg, `${err} ${400} ${getStatusText(400)}`);
+        return prepareFailedResponse(err, null, 400);
       }
-      return await getCollectionVisualiserByPageId(session.shop, Number(pageID));
+      return await getCollectionVisualiserByPageId(
+        session.shop,
+        Number(pageID),
+      );
     default:
+      error(ctx, errMsg, `"Unknown Block Type" ${400} ${getStatusText(400)}`);
       return prepareFailedResponse("Unknown Block Type", null, 400);
   }
 };

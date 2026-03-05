@@ -1,6 +1,10 @@
 import { redirect } from "react-router";
 import { resourceTypeMap, mimeTypesMap, contentTypeMap } from "app/constants";
-import { FileUploadStatus, FileUploadType } from "app/constants/enums";
+import {
+  FileUploadStatus,
+  FileUploadType,
+  StatusType,
+} from "app/constants/enums";
 import {
   prepareFailedResponse,
   prepareSuccessResponse,
@@ -173,19 +177,25 @@ const fetchFile = async (
 
 const fileStatusPoll = async (
   admin: any,
-  fileId: string,
-  fileType: "image" | "model",
+  file: {
+    id: string;
+    name: string;
+    size: number;
+    type: "image" | "model";
+  },
   interval: number = 1000,
   maxAttempts: number = 30,
 ): Promise<any> => {
   let attempts = 0;
   while (attempts < maxAttempts) {
-    const fileResponse = await fetchFile(admin, fileId, "status");
+    const fileResponse = await fetchFile(admin, file.id, "status");
     const fileObj = await fileResponse.json();
     const { status } = fileObj.data;
     if (status === FileUploadStatus.FAILED) {
       return prepareFailedResponse(
-        "File Failed to Upload",
+        `File "${file.name}" (size: ${(file.size / (1024 * 1024)).toFixed(
+          2,
+        )} MB) did not upload successfully. It may be too large. Please try uploading a smaller file.`,
         "File Status Failed",
       );
     } else if (status === FileUploadStatus.READY) {
@@ -195,7 +205,9 @@ const fileStatusPoll = async (
     attempts++;
   }
   return prepareFailedResponse(
-    `Failed to process ${fileType} file`,
+    `File "${file.name}" (size: ${(file.size / (1024 * 1024)).toFixed(
+      2,
+    )} MB) did not upload successfully. It may be too large. Please try uploading a smaller file.`,
     "File Status Polling Timeout",
   );
 };
@@ -255,11 +267,12 @@ const uploadToStorage = async (
     }
 
     // Stage 4 - Wait for file to turn "UPLOADED" → "READY"
-    const statusResponse = await fileStatusPoll(
-      admin,
-      registeredFile.data.id,
-      uploadType === FileUploadType.Image ? "image" : "model",
-    );
+    const statusResponse = await fileStatusPoll(admin, {
+      id: registeredFile.data.id,
+      name: file.name,
+      size: file.size,
+      type: uploadType === FileUploadType.Image ? "image" : "model",
+    });
     const status = await statusResponse.json();
     if (status.error) {
       throw new Error(status.error);

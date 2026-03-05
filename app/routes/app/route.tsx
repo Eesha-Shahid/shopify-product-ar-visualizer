@@ -32,13 +32,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  
-  // const skipLoadingRoutes = [
-  //   "/app/product-visualiser/",
-  //   "/app/collection-visualiser/",
-  //   "/app/create-product-visualiser",
-  //   "/app/create-collection-visualiser",
-  // ];
 
   const isLoading =
     navigation.state !== "idle" &&

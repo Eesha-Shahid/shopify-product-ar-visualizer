@@ -245,7 +245,11 @@ const ProductVisualiserForm = ({
           id={ColumnKey.ThumbnailFile}
           required
           label="Thumbnail Image"
-          acceptedTypes={[AcceptedFileType.PNG, AcceptedFileType.JPEG]}
+          acceptedTypes={[
+            AcceptedFileType.PNG,
+            AcceptedFileType.JPEG,
+            AcceptedFileType.WEBP,
+          ]}
           value={
             data.thumbnailFile ? (data.thumbnailFile.url as string) : undefined
           }

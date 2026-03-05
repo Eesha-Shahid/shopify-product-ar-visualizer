@@ -15,7 +15,7 @@ import {
   deleteConnectedProducts,
   addConnectedProducts,
   updateConnectedProducts,
-  getConnectedProductById,
+  getProductVisualiserByProductId,
 } from "./connected-product.server";
 
 import {
@@ -57,7 +57,7 @@ export {
   // Connected Products
   getOtherConnectedProducts,
   getConnectedProducts,
-  getConnectedProductById,
+  getProductVisualiserByProductId,
   getProductList,
   deleteConnectedProduct,
   deleteConnectedProducts,

@@ -91,7 +91,7 @@ const getConnectedProducts = async(visualiserID: number): Promise<Response> => {
   }
 }
 
-const getConnectedProductById = async (productID: string): Promise<Response> => {
+const getProductVisualiserByProductId = async (productID: string): Promise<Response> => {
   try {
     if (!productID) {
       throw new HttpError("Missing product ID", 400)
@@ -112,7 +112,8 @@ const getConnectedProductById = async (productID: string): Promise<Response> => 
         }
       }
     }) 
-    return prepareSuccessResponse(data, "Connected Product Fetched Successfully")
+    const visualiser = data ? data?.productVisualiser : null;
+    return prepareSuccessResponse(visualiser, "Connected Product Fetched Successfully")
   } catch (error) {
     if (error instanceof HttpError) {
       return prepareFailedResponse(error.message, null, error.status)  
@@ -226,7 +227,7 @@ const updateConnectedProducts = async(
 export {
   getProductList,
   getConnectedProducts,
-  getConnectedProductById,
+  getProductVisualiserByProductId,
   getOtherConnectedProducts,
   addConnectedProducts,
   deleteConnectedProduct,
