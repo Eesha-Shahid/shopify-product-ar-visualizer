@@ -323,29 +323,6 @@ export default function CollectionVisualiser() {
     }
   }, [actionData]);
 
-  const DeleteModal = () => (
-    <s-modal id="delete-modal" heading={`Delete Collection Visualiser`}>
-      <s-text>{`Are you sure you want to delete this visualiser? This action cannot be undone.`}</s-text>
-      <s-button
-        slot="secondary-actions"
-        commandFor="delete-modal"
-        command="--hide"
-      >
-        Close
-      </s-button>
-      <s-button
-        slot="primary-action"
-        variant={ButtonVariant.Primary}
-        tone={ToneValue.Critical}
-        commandFor="delete-modal"
-        command="--hide"
-        onClick={() => handleDelete()}
-      >
-        Delete
-      </s-button>
-    </s-modal>
-  );
-
   const actions = {
     primary: {
       content: "Save",
@@ -365,7 +342,10 @@ export default function CollectionVisualiser() {
         content: "Delete ",
         tone: ToneValue.Critical as "critical",
         accessibilityLabel: "Delete action label",
-        commandFor: "delete-modal",
+        onClick: () => {
+          const openBtn = document.getElementById("open-delete-modal") as any;
+          openBtn?.click();
+        },
         loading: isDeleting,
         disabled: isSaving
       },
@@ -394,7 +374,37 @@ export default function CollectionVisualiser() {
         setBannerState={(value) => handleChange(value, "bannerState")}
         onBack={handleDiscard}
       />
-      <DeleteModal />
+
+      {/* Delete Modal */}
+      <div style={{ display: "none" }}>
+        <s-button
+          id="open-delete-modal"
+          commandFor="delete-modal"
+          command="--show"
+        />
+      </div>
+      <s-modal id="delete-modal" heading={`Delete Collection Visualiser`}>
+        <s-text>{`Are you sure you want to delete this visualiser? This action cannot be undone.`}</s-text>
+        <s-button
+          slot="secondary-actions"
+          commandFor="delete-modal"
+          command="--hide"
+        >
+          Close
+        </s-button>
+        <s-button
+          slot="primary-action"
+          variant={ButtonVariant.Primary}
+          tone={ToneValue.Critical}
+          commandFor="delete-modal"
+          command="--hide"
+          onClick={() => handleDelete()}
+        >
+          Delete
+        </s-button>
+      </s-modal>
+
+      {/* Unsaved Modal */}
       <div style={{ display: "none" }}>
         <s-button
           id="open-unsaved-modal"

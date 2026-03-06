@@ -102,6 +102,10 @@ export const action: ActionFunction = async ({
 
 export default function Settings() {
   const fetcher = useFetcher();
+  const isSubmitting =
+    ["submitting"].includes(fetcher.state) && fetcher.formMethod === "POST";
+  const isSaving =
+    isSubmitting && fetcher.formData?.get("formAction") === "save";
 
   const { currentPlan } = useRouteLoaderData("routes/app") as IRootData;
   const { generalSettings } = useLoaderData<{
@@ -110,12 +114,6 @@ export default function Settings() {
   const [savedSettings, setSavedSettings] = useState<SettingsData>(
     generalSettings ?? defaultSettings,
   );
-
-  const isSubmitting =
-    ["submitting"].includes(fetcher.state) && fetcher.formMethod === "POST";
-  const isSaving =
-    isSubmitting && fetcher.formData?.get("formAction") === "save";
-
   const [currentSettings, setCurrentSettings] = useState<SettingsData>(
     generalSettings ?? defaultSettings,
   );
