@@ -77,7 +77,8 @@ export enum SortType {
 export enum BlockHandle {
   TRIGGER_BUTTON = "trigger_button",
   PRODUCT_VISUALISER = "product_visualiser",
-  COLLECTION_VISUALISER = "collection_visualiser"
+  COLLECTION_VISUALISER = "collection_visualiser",
+  AR_VIEWER = "ar_viewer"
 }
 
 export enum PlanType {

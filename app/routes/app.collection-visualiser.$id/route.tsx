@@ -1,4 +1,9 @@
-import { StatusType, ToneValue, ButtonVariant, IconType } from "app/constants/enums";
+import {
+  StatusType,
+  ToneValue,
+  ButtonVariant,
+  IconType,
+} from "app/constants/enums";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HttpError } from "app/utils/error";
 import { CollectionVisualiserForm, PageLayout } from "app/components";
@@ -9,7 +14,6 @@ import {
   useNavigation,
   useSubmit,
   useActionData,
-  useBeforeUnload,
   useBlocker,
 } from "react-router";
 import {
@@ -76,13 +80,12 @@ export const action: ActionFunction = async ({ request, params }) => {
 
   const formData = Object.fromEntries(await request.formData());
   try {
-
     if (!id) {
       throw new HttpError("Missing Visualiser ID", 400);
     }
 
     switch (formData.formAction) {
-      case "delete":
+      case "delete": {
         const [deleteResponse] = await resolveAll([
           deleteCollectionVisualiserbyProductVisualiserID(
             session.shop,
@@ -91,8 +94,9 @@ export const action: ActionFunction = async ({ request, params }) => {
         ]);
         if (deleteResponse.error) throw new Error(deleteResponse.error);
         return redirect("/app/collection-visualisers");
+      }
 
-      default:
+      default: {
         // Updating visualiser
         const [visualiserResponse] = await resolveAll([
           updateCollectionVisualiser(
@@ -122,6 +126,7 @@ export const action: ActionFunction = async ({ request, params }) => {
         if (connectedPageResponse.error)
           throw new Error(connectedPageResponse.error);
         return { success: true, message: visualiserResponse?.message };
+      }
     }
   } catch (error) {
     if (error instanceof HttpError) {
@@ -179,7 +184,9 @@ export default function CollectionVisualiser() {
                 })),
               })) ?? [],
             connectedVisualisers: collectionVisualiser.productVisualisers.map(
-              (visualiser) => (visualiser as any).productVisualiserId,
+              (visualiser) =>
+                (visualiser as unknown as { productVisualiserId: number })
+                  .productVisualiserId,
             ),
             pages:
               pages.map((page) => ({
@@ -210,12 +217,12 @@ export default function CollectionVisualiser() {
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      isDirty && currentLocation.pathname !== nextLocation.pathname
+      isDirty && currentLocation.pathname !== nextLocation.pathname,
   );
 
   useEffect(() => {
     if (blocker.state === "blocked") {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      const openBtn = document.getElementById("open-unsaved-modal") as HTMLButtonElement | null;
       openBtn?.click();
     }
   }, [blocker.state]);
@@ -230,7 +237,7 @@ export default function CollectionVisualiser() {
         setState((prev) => ({
           ...prev,
           [parent]: {
-            ...(prev[parent] as any),
+            ...(prev[parent] as unknown as Record<string, unknown>),
             [child]: value,
           },
         }));
@@ -260,7 +267,7 @@ export default function CollectionVisualiser() {
       "previousVisualisers",
       JSON.stringify(
         collectionVisualiser.productVisualisers.map(
-          (item) => (item as any).productVisualiserId,
+          (item) => (item as unknown as { productVisualiserId: number }).productVisualiserId,
         ),
       ),
     );
@@ -292,8 +299,7 @@ export default function CollectionVisualiser() {
         ...prev,
         initialData: editedData,
       }));
-    }
-    else if (actionData?.error) {
+    } else if (actionData?.error) {
       shopify.toast.show(
         "Couldn’t save. Please fix the errors on the page and try again.",
         {
@@ -336,18 +342,18 @@ export default function CollectionVisualiser() {
         content: "Discard",
         accessibilityLabel: "Discard action label",
         onClick: () => handleDiscard(),
-        disabled:  isSaving || isDeleting || !isDirty,
+        disabled: isSaving || isDeleting || !isDirty,
       },
       {
         content: "Delete ",
         tone: ToneValue.Critical as "critical",
         accessibilityLabel: "Delete action label",
         onClick: () => {
-          const openBtn = document.getElementById("open-delete-modal") as any;
+          const openBtn = document.getElementById("open-delete-modal") as HTMLButtonElement | null;
           openBtn?.click();
         },
         loading: isDeleting,
-        disabled: isSaving
+        disabled: isSaving,
       },
     ],
   };

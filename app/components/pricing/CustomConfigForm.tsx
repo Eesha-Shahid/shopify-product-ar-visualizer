@@ -11,6 +11,10 @@ import type { ConfiguratorFormType } from "app/models";
 const CustomConfiguratorForm = () => {
   const submit = useSubmit();
   const navigation = useNavigation();
+  const isSubmitting = navigation.state === "submitting";
+  const isSending =
+    isSubmitting &&
+    navigation.formData?.get("formAction") === "custom-configurator-request";
   const [formState, setFormState] = useState<ConfiguratorFormType>({
     firstName: "",
     lastName: "",
@@ -42,7 +46,7 @@ const CustomConfiguratorForm = () => {
     const validation = CustomConfiguratorFormSchema.safeParse(formState);
 
     if (validation && !validation.success) {
-      let errorPayload = parseError(validation);
+      const errorPayload = parseError(validation);
       setErrorPayload(errorPayload);
       setTimeout(() => setErrorPayload(null), 3000);
       return;
@@ -125,7 +129,7 @@ const CustomConfiguratorForm = () => {
           <s-stack
             gap="large"
             justifyContent="center"
-            alignItems='center'
+            alignItems="center"
             paddingBlock="large-500"
             paddingInlineStart="large-100"
           >
@@ -235,7 +239,7 @@ const CustomConfiguratorForm = () => {
             </s-grid>
             <s-stack direction="inline" justifyContent="end">
               <s-button
-                loading={navigation.state === "submitting"}
+                loading={isSending}
                 variant={ButtonVariant.Primary}
                 onClick={handleSubmit}
               >

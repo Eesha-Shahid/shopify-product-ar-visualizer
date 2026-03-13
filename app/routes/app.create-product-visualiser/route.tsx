@@ -15,9 +15,15 @@ import {
   ToneValue,
   ButtonVariant,
   IconType,
+  PlanType,
 } from "app/constants/enums";
 import { PageLayout, ProductVisualiserForm } from "app/components";
-import { capitalize, parseError, prepareFailedResponse, resolveAll } from "app/utils";
+import {
+  capitalize,
+  parseError,
+  prepareFailedResponse,
+  resolveAll,
+} from "app/utils";
 import { createProductVisualiser, getProductList } from "app/api";
 
 // Types
@@ -44,7 +50,9 @@ export const action: ActionFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   try {
-    const { session, admin } = await authenticate.admin(request);
+    const { session, admin, billing } = await authenticate.admin(request);
+    const { appSubscriptions } = await billing.check();
+
     const formData = await request.formData();
     const formState = Object.fromEntries(formData);
 
@@ -89,7 +97,13 @@ export const action: ActionFunction = async ({
       connectedProducts: JSON.parse(connectedProducts as string) as string[],
     };
     const [response] = await resolveAll([
-      createProductVisualiser(admin, parsedVisualiser),
+      createProductVisualiser(
+        admin,
+        parsedVisualiser,
+        (appSubscriptions.length > 0
+          ? appSubscriptions[0].name
+          : PlanType.STARTER_PLAN) as PlanType,
+      ),
     ]);
     if (response.error) throw new Error(response.error);
 
@@ -157,7 +171,7 @@ export default function CreateProductVisualiser() {
     thumbnailFile: {
       id: null,
       url: null,
-    } as any,
+    } as CustomFile,
     connectedProducts: [],
   });
 
@@ -178,12 +192,14 @@ export default function CreateProductVisualiser() {
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      isDirty && currentLocation.pathname !== nextLocation.pathname
+      isDirty && currentLocation.pathname !== nextLocation.pathname,
   );
 
   useEffect(() => {
     if (blocker.state === "blocked") {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      const openBtn = document.getElementById(
+        "open-unsaved-modal",
+      ) as HTMLButtonElement | null;
       openBtn?.click();
     }
   }, [blocker.state]);
@@ -198,7 +214,7 @@ export default function CreateProductVisualiser() {
         setState((prev) => ({
           ...prev,
           [parent]: {
-            ...(prev[parent] as any),
+            ...(prev[parent] as unknown as Record<string, unknown>),
             [child]: value,
           },
         }));
@@ -213,15 +229,12 @@ export default function CreateProductVisualiser() {
     const validation = ProductVisualiserSchema.safeParse(formState);
     if (!validation.success) {
       handleChange(validation, "validation");
-      let errorPayload = parseError(validation);
+      const errorPayload = parseError(validation);
       const { error } = errorPayload;
-      shopify.toast.show(
-        `Couldn’t save. ${error}`,
-        {
-          duration: 5000,
-          isError: true,
-        },
-      );
+      shopify.toast.show(`Couldn’t save. ${error}`, {
+        duration: 5000,
+        isError: true,
+      });
       return;
     }
 
@@ -286,13 +299,10 @@ export default function CreateProductVisualiser() {
 
   useEffect(() => {
     if (actionData?.error) {
-      shopify.toast.show(
-        `Couldn’t save. ${actionData?.error}`,
-        {
-          duration: 5000,
-          isError: true,
-        },
-      );
+      shopify.toast.show(`Couldn’t save. ${actionData?.error}`, {
+        duration: 5000,
+        isError: true,
+      });
       handleChange(
         {
           content: actionData.error as string,
@@ -321,7 +331,7 @@ export default function CreateProductVisualiser() {
       accessibilityLabel: "Save action label",
       onClick: () => handleSubmit(),
       loading: isSubmitting,
-      disabled: !isDirty
+      disabled: !isDirty,
     },
     secondary: {
       content: "Discard",

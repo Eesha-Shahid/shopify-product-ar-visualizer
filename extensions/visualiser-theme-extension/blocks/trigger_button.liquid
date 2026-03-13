@@ -91,29 +91,59 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const isMobile = /android|iphone|ipad|ipod|windows phone/i.test(navigator.userAgent.toLowerCase());
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase());
       const urlParams = new URLSearchParams(window.location.search);
       const encodedModel = urlParams.get("model");
       if (!encodedModel) return;
 
       const decodedModel = atob(decodeURIComponent(encodedModel));
 
-      const modelViewer = document.createElement("model-viewer");
-      modelViewer.setAttribute("src", decodedModel);
-      modelViewer.setAttribute("ar", "");
-      modelViewer.setAttribute("ar-modes", "scene-viewer webxr quick-look");
-      modelViewer.setAttribute("auto-rotate", "");
-      modelViewer.setAttribute("camera-controls", "");
-      modelViewer.setAttribute("style", "width: 0; height: 0; visibility: hidden;");
-      document.body.appendChild(modelViewer);
+      if (isIOS) {
+        // iOS: Quick Look AR — bypass model-viewer entirely, open USDZ directly
+        // For GLB files on iOS, we still need model-viewer but must wait for user tap
+        const modelViewer = document.createElement("model-viewer");
+        modelViewer.setAttribute("src", decodedModel);
+        modelViewer.setAttribute("ar", "");
+        modelViewer.setAttribute("ar-modes", "quick-look");
+        modelViewer.setAttribute("camera-controls", "");
+        modelViewer.setAttribute("style", "width: 1px; height: 1px; position: fixed; opacity: 0; pointer-events: none;");
+        document.body.appendChild(modelViewer);
+
+        // On iOS we can't auto-trigger, so show a fullscreen tap-to-launch UI
+        document.body.innerHTML = `
+          <div style="
+            position: fixed; inset: 0;
+            background: #000;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 24px; color: #fff; font-family: sans-serif;
+            text-align: center; padding: 32px;
+          ">
+            <div style="font-size: 64px;">🦆</div>
+            <h2 style="margin: 0;">View in Your Space</h2>
+            <p style="margin: 0; opacity: 0.7;">Tap the button below to launch AR</p>
+            <button id="ios-ar-btn" style="
+              background: #B2E0E1; color: #000;
+              border: none; border-radius: 12px;
+              padding: 16px 32px; font-size: 18px;
+              cursor: pointer; font-weight: bold;
+            ">
+              📦 Launch AR
+            </button>
+          </div>
+        `;
+        document.body.appendChild(modelViewer);
+
+        document.getElementById("ios-ar-btn").addEventListener("click", () => {
+          modelViewer.activateAR();
+        });
+        return;
+      }
 
       if (isMobile) {
-        setTimeout(() => {
-          if (modelViewer.canActivateAR) {
-            modelViewer.activateAR();
-          } else {
-            console.warn("AR not supported");
-          }
-        }, 1000);
+        // Android: Scene Viewer can be launched directly via intent URL — no model-viewer needed
+        const sceneViewerUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(decodedModel)}&mode=ar_preferred#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end;`;
+        window.location.href = sceneViewerUrl;
       }
     });
   </script>
@@ -178,12 +208,19 @@
 </script>
 
 <script>
+  // const getQRCodeURL = (source) => {
+  //   // const domain = "https://shopxr-test-store.myshopify.com";
+  //   // const baseURL = `${domain}${window.location.pathname}`;
+  //   // const baseURL = "https://together-representation-monsters-ashley.trycloudflare.com/ar-viewer";
+  //   const encodedModelPath = encodeURIComponent(btoa(source));
+  //   const timestamp = Date.now();
+  //   const response = await fetch(`/apps/proxy?blockID=ar-viewermodel=${encodedModelPath}&t=${timestamp}`);
+  //   return response;
+  // };
+
   const getQRCodeURL = (source) => {
-    const domain = "https://shopxr-test-store.myshopify.com";
-    const baseURL = `${domain}${window.location.pathname}`;
     const encodedModelPath = encodeURIComponent(btoa(source));
-    const timestamp = Date.now();
-    return `${baseURL}?ar=true&model=${encodedModelPath}&t=${timestamp}`;
+    return `${window.location.origin}/apps/proxy?type=ar-viewer&model=${encodedModelPath}`;
   };
 
   async function renderVariants() {

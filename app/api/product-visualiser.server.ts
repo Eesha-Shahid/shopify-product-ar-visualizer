@@ -1,5 +1,10 @@
 import db from "app/db.server";
-import { FileUploadType, IconType, StatusType } from "app/constants/enums";
+import {
+  FileUploadType,
+  IconType,
+  PlanType,
+  StatusType,
+} from "app/constants/enums";
 import { HttpError } from "app/utils/error";
 import {
   addConnectedProducts,
@@ -13,6 +18,7 @@ import {
   prepareSuccessResponse,
   prepareFailedResponse,
   resolveAll,
+  getVisualiserSkuLimit,
 } from "app/utils";
 
 // Types
@@ -26,9 +32,9 @@ const getProductVisualisers = async (shop: string): Promise<Response> => {
     const data = await db.productVisualiser.findMany({
       where: {
         shop: shop,
-        // status: {
-        //   not: StatusType.Disabled,
-        // },
+        status: {
+          not: StatusType.Disabled,
+        },
       },
       include: {
         connectedProducts: true,
@@ -96,10 +102,25 @@ const createProductVisualiser = async (
   productVisualiser: Omit<IProductVisualiser, "connectedProducts" | "id"> & {
     connectedProducts: string[];
   },
+  currentPlan: PlanType,
 ): Promise<Response> => {
   try {
     if (!productVisualiser.shop)
       throw new HttpError("Unauthorized Access", 401);
+
+    const [productVisualisers] = await resolveAll([
+      getProductVisualisers(productVisualiser.shop),
+    ]);
+    if (productVisualisers.error) throw new Error(productVisualisers.error);
+
+    const skuLimit = Number(getVisualiserSkuLimit(currentPlan));
+    if (skuLimit !== -1 && productVisualisers.data.length >= skuLimit) {
+      throw new HttpError(
+        "You have reached the limit for product visualisers.",
+        400,
+      );
+    }
+
     if (productVisualiser.name === "") {
       throw new HttpError("Visualiser name cannot be empty!", 400);
     }
@@ -245,7 +266,7 @@ const updateProductVisualiser = async (
     const updatedIds = new Set(
       productVisualiser.variants.filter((v) => v.id).map((v) => v.id!),
     );
-    
+
     const fileIdsToDelete = new Set<string>();
 
     /**
@@ -260,7 +281,9 @@ const updateProductVisualiser = async (
       if (file?.url instanceof File) {
         if (previousFileId) fileIdsToDelete.add(previousFileId);
 
-        const [uploaded] = await resolveAll([ uploadFile(admin, file.url, label, type) ]);
+        const [uploaded] = await resolveAll([
+          uploadFile(admin, file.url, label, type),
+        ]);
         if (uploaded?.error) throw new Error(uploaded.error);
 
         return uploaded.data;
@@ -272,12 +295,14 @@ const updateProductVisualiser = async (
     // ---------------- Thumbnail ----------------
     let thumbnailConnect = { connect: { id: previousVisualiser.thumbnailId } };
     if (productVisualiser.thumbnailFile?.url instanceof File) {
-      const [uploaded] = await resolveAll([ uploadFile(
-        admin,
-        productVisualiser.thumbnailFile.url,
-        "Thumbnail Image",
-        FileUploadType.Image,
-      )])
+      const [uploaded] = await resolveAll([
+        uploadFile(
+          admin,
+          productVisualiser.thumbnailFile.url,
+          "Thumbnail Image",
+          FileUploadType.Image,
+        ),
+      ]);
 
       if (uploaded?.error) throw new Error(uploaded.error);
       fileIdsToDelete.add(previousVisualiser.thumbnailId);
@@ -290,7 +315,7 @@ const updateProductVisualiser = async (
         const previous = variant.id
           ? previousVariantsMap.get(variant.id)
           : undefined;
-        
+
         const uploadedGlb = await uploadIfNeeded(
           variant.glbFile as CustomFile,
           "GLB file",
@@ -306,9 +331,8 @@ const updateProductVisualiser = async (
             FileUploadType.Usdz,
             previous?.usdzFile?.id ?? undefined,
           );
-        }
-        else if (previous?.usdzFile?.id) {
-          fileIdsToDelete.add(previous?.usdzFile?.id)
+        } else if (previous?.usdzFile?.id) {
+          fileIdsToDelete.add(previous?.usdzFile?.id);
         }
 
         let uploadedIcon;
@@ -319,9 +343,8 @@ const updateProductVisualiser = async (
             FileUploadType.Image,
             previous?.iconFile?.id ?? undefined,
           );
-        }
-        else if (previous?.iconFile?.id) {
-          fileIdsToDelete.add(previous?.iconFile?.id)
+        } else if (previous?.iconFile?.id) {
+          fileIdsToDelete.add(previous?.iconFile?.id);
         }
 
         return {
@@ -349,8 +372,8 @@ const updateProductVisualiser = async (
               ? { connect: variant.usdzFile.id }
               : undefined,
         };
-      })
-    )
+      }),
+    );
 
     // const processedVariants = await Promise.all(
     //   productVisualiser.variants.map(async (variant) => {

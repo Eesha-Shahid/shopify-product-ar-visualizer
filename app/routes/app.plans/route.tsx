@@ -58,7 +58,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { formAction, ...data } = formData;
   try {
     switch (formAction) {
-      case "custom-configurator-request":
+      case "custom-configurator-request": {
         const [response] = await resolveAll([
           sendCustomConfiguratorEmail({
             ...(data as unknown as ConfiguratorFormType),
@@ -66,6 +66,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           }),
         ]);
         if (response.error) throw new Error(response.error);
+        break;
+      }
       case "change-plan": {
         const selectedPlan = data.plan as PlanType;
         const selectedIds = JSON.parse(
@@ -217,8 +219,11 @@ export default function Plans() {
   }, []);
 
   const handleReset = useCallback(() => {
-    setModal(initialModalState);
-  }, []);
+    setModal((prev) => ({
+      ...initialModalState,
+      filteredVisualisers: prev.filteredVisualisers,
+    }));
+  }, [initialModalState]);
 
   const updatePlan = useCallback(
     (key: PlanType, patch: Partial<PlanMapItem>) => {
@@ -296,7 +301,6 @@ export default function Plans() {
           period={plan.period}
           featuredText={plan.featuredText}
           isCurrent={plan.isCurrent}
-          // isHighlighted={plan.isSelected}
           fetcherState={fetcher.state}
           confirmationUrl={plan.confirmationUrl ?? null}
           onClick={() => {
@@ -306,13 +310,14 @@ export default function Plans() {
               skuLimit,
               selectedPlan: plan.key,
             }));
+            const totalVisualisers = modal.filteredVisualisers.length;
             if (
-              modal.filteredVisualisers.length > skuLimit &&
+              totalVisualisers > skuLimit &&
               skuLimit !== -1
             ) {
               const openBtn = document.getElementById(
                 "open-remove-modal",
-              ) as any;
+              ) as HTMLButtonElement | null;
               openBtn?.click();
             } else {
               handleChange(modal.filteredVisualisers, "selectedItems");
