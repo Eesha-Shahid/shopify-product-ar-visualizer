@@ -62,7 +62,9 @@ export default function ProductVisualisersRoute() {
 
   useEffect(() => {
     if (modalVisibility) {
-      const openBtn = document.getElementById("open-error-modal") as any;
+      const openBtn = document.getElementById(
+        "open-error-modal",
+      ) as HTMLButtonElement | null;
       openBtn?.click();
     }
   }, [modalVisibility]);
@@ -76,7 +78,11 @@ export default function ProductVisualisersRoute() {
           command="--show"
         />
       </div>
-      <s-modal id="error-modal" heading="Maximum Visualisers Limit Reached">
+      <s-modal
+        id="error-modal"
+        heading="Maximum Visualisers Limit Reached"
+        onHide={() => setModalVisibility(false)}
+      >
         <InlineBanner
           message={
             <s-stack>

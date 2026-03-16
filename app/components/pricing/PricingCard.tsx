@@ -34,6 +34,13 @@ const PricingCard = ({
     if (fetcherState != 'idle' && isClicked) setIsLoading(true)
   }, [fetcherState, isClicked])
 
+  useEffect(() => {
+    if (!confirmationUrl) {
+      setIsClicked(false);
+      setIsLoading(false);
+    }
+  }, [confirmationUrl])
+
   return (
     <div
       style={{

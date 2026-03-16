@@ -225,14 +225,11 @@ export default function Plans() {
     }));
   }, [initialModalState]);
 
-  const updatePlan = useCallback(
-    (key: PlanType, patch: Partial<PlanMapItem>) => {
-      setPlanMap((prev) =>
-        prev.map((plan) => (plan.key === key ? { ...plan, ...patch } : plan)),
-      );
-    },
-    [],
-  );
+  const isRemoveDisabled = () => {
+    const totalVisualisers = productVisualisers.length;
+    const remaining = totalVisualisers - modal.selectedItems.length;
+    return remaining > modal.skuLimit && modal.skuLimit !== -1;
+  };
 
   const onSave = useCallback(
     (
@@ -240,7 +237,7 @@ export default function Plans() {
       selectedPlan: PlanType,
       skuLimit: number,
     ) => {
-      const totalVisualisers = modal.filteredVisualisers.length;
+      const totalVisualisers = productVisualisers.length;
       const remaining = totalVisualisers - selectedItems.length;
       if (remaining > skuLimit && skuLimit !== -1) {
         const error = `You need to remove at least ${remaining - skuLimit} more ${remaining - skuLimit > 1 ? "visualisers" : "visualiser"} to proceed.`;
@@ -263,16 +260,20 @@ export default function Plans() {
       });
       handleReset();
     },
-    [],
+    [productVisualisers.length],
   );
 
   useEffect(() => {
     if (fetcher.data?.confirmationUrl && fetcher.data?.plan) {
-      updatePlan(fetcher.data.plan as PlanType, {
-        confirmationUrl: fetcher.data.confirmationUrl,
-      });
+      setPlanMap((prev) =>
+        prev.map((plan) =>
+          plan.key === fetcher.data!.plan
+            ? { ...plan, confirmationUrl: fetcher.data!.confirmationUrl! }
+            : { ...plan, confirmationUrl: null },
+        ),
+      );
     }
-  }, [fetcher.data, updatePlan]);
+  }, [fetcher.data]);
 
   useEffect(() => {
     if (productVisualisers) {
@@ -311,10 +312,7 @@ export default function Plans() {
               selectedPlan: plan.key,
             }));
             const totalVisualisers = modal.filteredVisualisers.length;
-            if (
-              totalVisualisers > skuLimit &&
-              skuLimit !== -1
-            ) {
+            if (totalVisualisers > skuLimit && skuLimit !== -1) {
               const openBtn = document.getElementById(
                 "open-remove-modal",
               ) as HTMLButtonElement | null;
@@ -338,7 +336,11 @@ export default function Plans() {
           command="--show"
         />
       </div>
-      <s-modal id="remove-modal-settings" heading="Remove Product Visualisers">
+      <s-modal
+        id="remove-modal-settings"
+        heading="Remove Product Visualisers"
+        onHide={() => handleReset()}
+      >
         <s-stack gap="base">
           <InlineBanner
             tone={ToneValue.Critical}
@@ -354,7 +356,9 @@ export default function Plans() {
             {modal.filteredVisualisers.map((item, index) => (
               <s-clickable
                 key={index}
-                borderStyle="solid none none none"
+                borderStyle={
+                  index === 0 ? `none none none none` : `solid none none none`
+                }
                 border="base"
                 paddingInline="base"
                 paddingBlock="small"
@@ -457,6 +461,7 @@ export default function Plans() {
           slot="primary-action"
           tone={ToneValue.Critical}
           variant={ButtonVariant.Primary}
+          disabled={isRemoveDisabled()}
           onClick={() =>
             onSave(
               modal.selectedItems,
