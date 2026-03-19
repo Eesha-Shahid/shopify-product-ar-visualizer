@@ -88,7 +88,7 @@ interface CustomDropZoneProps {
   acceptedTypes: AcceptedFileType[];
   onChange?: (files: File[] | File | null) => void;
   error?: string;
-};
+}
 
 type SizeUnits = `${number}px` | `${number}%` | `0`;
 type SizeUnitsOrNone = SizeUnits | "none";
@@ -656,7 +656,7 @@ interface InlineBannerProps {
   message?: React.ReactNode;
   tone?: ToneValue.Critical | ToneValue.Warning | ToneValue.Info;
   children?: React.ReactNode;
-};
+}
 
 interface PageAction {
   content: string;
@@ -715,4 +715,5 @@ export type {
 
    // Base Types
   BannerState,
+  PageAction
 }

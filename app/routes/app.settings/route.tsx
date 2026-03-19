@@ -88,15 +88,38 @@ export const action: ActionFunction = async ({
       buttonTextColour: String(buttonTextColour),
       displayBranding: displayBranding === "true",
     };
+    let error = null;
     if (id) {
-      await updateGeneralSettings(Number(id), parsedSettings);
+      const [ updateResponse ] = await resolveAll([ updateGeneralSettings(Number(id), parsedSettings) ]);
+      if (updateResponse.error) {
+        error = updateResponse.error;
+      }
     } else {
-      await createGeneralSettings(parsedSettings);
+      const [ createResponse ] = await resolveAll([ createGeneralSettings(parsedSettings) ]);
+      if (createResponse.error) {
+        error = createResponse.error;
+      }
     }
 
-    return null;
+    if (error) {
+      return {
+        success: false,
+        message: "Failed to save settings: " + error,
+        errors: error,
+      };
+    } else {
+      return {
+        success: true,
+        message: "Settings saved successfully!",
+      };
+    }
   } catch (error) {
-    return prepareFailedResponse(error, "Failed to Update General Settings");
+    return {
+      success: false,
+      message: "Error saving settings",
+      error:
+        error instanceof Error ? error.message : "An unknown error occurred.",
+    };
   }
 };
 
@@ -131,7 +154,7 @@ export default function Settings() {
   useEffect(() => {
     if (!isDirty) return;
     if (blocker.state === "blocked") {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      const openBtn = document.getElementById("open-unsaved-modal") as HTMLElement | null;
       openBtn?.click();
     }
   }, [blocker.state, isDirty]);
@@ -152,12 +175,16 @@ export default function Settings() {
     setCurrentSettings((prev) => ({ ...prev, [fieldName]: value }));
   }, []);
 
+  const handleHide = () => {
+    if (blocker.state === "blocked") blocker.reset();
+  }
+
   const renderMeasurementUnits = () => (
     <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
       <s-grid-item>
         <CustomTabs
           label="Metric Units"
-          options={Object.keys(metricLabels).map((unit, i) => ({
+          options={Object.keys(metricLabels).map((unit) => ({
             label: unit,
             value: unit.toLowerCase(),
           }))}
@@ -168,7 +195,7 @@ export default function Settings() {
       <s-grid-item>
         <CustomTabs
           label="Imperial Units"
-          options={Object.keys(imperialLabels).map((unit, i) => ({
+          options={Object.keys(imperialLabels).map((unit) => ({
             label: unit,
             value: unit.toLowerCase(),
           }))}
@@ -196,13 +223,13 @@ export default function Settings() {
     <s-stack rowGap="large-100">
       <CustomColorPicker
         label="Background Color"
-        color={currentSettings.buttonBgColor}
-        onChange={(value) => handleChange(value, "buttonBgColor")}
+        color={currentSettings.buttonBgColor.toUpperCase()}
+        onChange={(value) => handleChange(value.toUpperCase(), "buttonBgColor")}
       />
       <CustomColorPicker
         label="Text Color"
-        color={currentSettings.buttonTextColour}
-        onChange={(value) => handleChange(value, "buttonTextColour")}
+        color={currentSettings.buttonTextColour.toUpperCase()}
+        onChange={(value) => handleChange(value.toUpperCase(), "buttonTextColour")}
       />
     </s-stack>
   );
@@ -218,7 +245,7 @@ export default function Settings() {
         labelAccessibilityVisibility="exclusive"
         label="Display Branding switch"
         checked={currentSettings.displayBranding}
-        onChange={(e) =>
+        onChange={() =>
           handleChange(!currentSettings.displayBranding, "displayBranding")
         }
       />
@@ -254,15 +281,19 @@ export default function Settings() {
         <s-stack rowGap="large-200">
           {[
             {
+              id: 'measurement-units',
               title: "Measurement Units",
               content: renderMeasurementUnits,
             },
             {
+              id: 'button-colour',
+
               title: "Button Colour",
               content: renderButtonSettings,
             },
             currentPlan === PlanType.ADVANCED_PLAN
               ? {
+                  id: 'branding',
                   title: "ShopXR Branding",
                   content: renderBrandingSettings,
                 }
@@ -271,11 +302,13 @@ export default function Settings() {
             .filter(
               (
                 section,
-              ): section is { title: string; content: () => JSX.Element } =>
+              ): section is { id: string, title: string; content: () => JSX.Element } =>
                 section !== null,
             )
-            .map(({ title, content }, index) => (
-              <SectionLayout title={title}>{content()}</SectionLayout>
+            .map(({ id, title, content }) => (
+              <SectionLayout key={id} title={title}>
+                {content()}
+              </SectionLayout>
             ))}
         </s-stack>
       </Form>
@@ -286,7 +319,7 @@ export default function Settings() {
           command="--show"
         />
       </div>
-      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes" onHide={handleHide}>
         <s-text>
           You have unsaved changes. If you leave now, your changes will be lost.
           Are you sure you want to continue without saving?
@@ -295,9 +328,7 @@ export default function Settings() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
-          onClick={() => {
-            if (blocker.state === "blocked") blocker.reset();
-          }}
+          onClick={handleHide}
         >
           Cancel
         </s-button>

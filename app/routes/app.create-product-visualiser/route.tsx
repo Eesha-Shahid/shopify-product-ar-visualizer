@@ -297,6 +297,10 @@ export default function CreateProductVisualiser() {
     navigate("/app/product-visualisers");
   };
 
+  const handleHide = () => {
+    if (blocker.state === "blocked") blocker.reset();
+  }
+
   useEffect(() => {
     if (actionData?.error) {
       shopify.toast.show(`Couldn’t save. ${actionData?.error}`, {
@@ -364,7 +368,7 @@ export default function CreateProductVisualiser() {
           command="--show"
         />
       </div>
-      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes" onHide={handleHide}>
         <s-text>
           You have unsaved changes. If you leave now, your changes will be lost.
           Are you sure you want to continue without saving?
@@ -373,9 +377,7 @@ export default function CreateProductVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
-          onClick={() => {
-            if (blocker.state === "blocked") blocker.reset();
-          }}
+          onClick={handleHide}
         >
           Cancel
         </s-button>

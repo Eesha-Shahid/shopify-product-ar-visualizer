@@ -1,3 +1,5 @@
+/* eslint-disable jsx-a11y/no-static-element-interactions */
+/* eslint-disable jsx-a11y/click-events-have-key-events */
 import { useCallback, useEffect, useState } from "react";
 import { VariantListProps } from "./types";
 import {
@@ -16,13 +18,18 @@ import {
 import { IVariant } from "app/models";
 import { getFileUrl } from "app/utils";
 
-const VariantList = (props: VariantListProps) => {
+const VariantList = ({
+  variants,
+  setVariants,
+  inlineError,
+  error,
+}: VariantListProps) => {
   const [state, setState] = useState<{
     activeId: number | null;
     deleteId: number | null;
   }>({
     activeId:
-      props.variants && props.variants.length > 0 ? props.variants[0].id : null,
+      variants && variants.length > 0 ? variants[0].id : null,
     deleteId: null,
   });
 
@@ -39,15 +46,15 @@ const VariantList = (props: VariantListProps) => {
   }, []);
 
   useEffect(() => {
-    if (props.error && props.variants.length > 0) {
-      if (props.error.index < 0) {
+    if (error && variants.length > 0) {
+      if (error.index < 0) {
         handleChange(null, "activeId");
       } else {
-        const item = props.variants[props.error.index];
+        const item = variants[error.index];
         handleChange(item.id, "activeId");
       }
     }
-  }, [props.error]);
+  }, [error, variants.length]);
 
   const renderIconDetail = (
     item: IVariant & { iconType: IconType },
@@ -77,7 +84,7 @@ const VariantList = (props: VariantListProps) => {
       <s-box paddingBlockStart="base">
         {item.iconType === IconType.UploadImage ? (
           <CustomDropZone
-            id={`variants-${VariantKey.IconFile}-${props.error?.index}`}
+            id={`variants-${VariantKey.IconFile}-${error?.index}`}
             acceptedTypes={[
               AcceptedFileType.PNG,
               AcceptedFileType.JPEG,
@@ -88,17 +95,17 @@ const VariantList = (props: VariantListProps) => {
               onChange({ iconFile: { id: null, url: file as File } })
             }
             error={
-              props.error &&
-              props.error.field === VariantKey.IconFile &&
-              item.id === props.variants[props.error.index].id
-                ? props.error.error
+              error &&
+              error.field === VariantKey.IconFile &&
+              item.id === variants[error.index].id
+                ? error.error
                 : undefined
             }
           />
         ) : (
           <CustomColorPicker
-            color={item.iconColour}
-            onChange={(value) => onChange({ iconColour: value })}
+            color={item.iconColour.toUpperCase()}
+            onChange={(value) => onChange({ iconColour: value.toUpperCase() })}
           />
         )}
       </s-box>
@@ -126,21 +133,21 @@ const VariantList = (props: VariantListProps) => {
       </s-stack>
       <s-stack rowGap="large-500">
         <CustomTextfield
-          id={`variants-${VariantKey.Name}-${props.error?.index}`}
+          id={`variants-${VariantKey.Name}-${error?.index}`}
           required
           label="Variant Name"
           currentValue={item.name}
           onChange={(value) => onChange({ name: value })}
           error={
-            props.error &&
-            props.error.field === VariantKey.Name &&
-            item.id === props.variants[props.error.index].id
-              ? props.error.error
+            error &&
+            error.field === VariantKey.Name &&
+            item.id === variants[error.index].id
+              ? error.error
               : undefined
           }
         />
         <CustomDropZone
-          id={`variants-${VariantKey.GlbFile}-${props.error?.index}`}
+          id={`variants-${VariantKey.GlbFile}-${error?.index}`}
           label="Media: GLB File"
           required
           acceptedTypes={[AcceptedFileType.GLB, AcceptedFileType.GLTF]}
@@ -149,15 +156,15 @@ const VariantList = (props: VariantListProps) => {
             onChange({ glbFile: { id: null, url: file as File } })
           }
           error={
-            props.error &&
-            props.error.field === VariantKey.GlbFile &&
-            item.id === props.variants[props.error.index].id
-              ? props.error.error
+            error &&
+            error.field === VariantKey.GlbFile &&
+            item.id === variants[error.index].id
+              ? error.error
               : undefined
           }
         />
         <CustomDropZone
-          id={`variants-${VariantKey.UsdzFile}-${props.error?.index}`}
+          id={`variants-${VariantKey.UsdzFile}-${error?.index}`}
           label="Media: USDZ File (Optional)"
           acceptedTypes={[AcceptedFileType.USDZ]}
           value={item.usdzFile ? (item.usdzFile.url as string) : undefined}
@@ -165,10 +172,10 @@ const VariantList = (props: VariantListProps) => {
             onChange({ usdzFile: { id: null, url: file as File } })
           }
           error={
-            props.error &&
-            props.error.field === VariantKey.UsdzFile &&
-            item.id === props.variants[props.error.index].id
-              ? props.error.error
+            error &&
+            error.field === VariantKey.UsdzFile &&
+            item.id === variants[error.index].id
+              ? error.error
               : undefined
           }
         />
@@ -248,17 +255,17 @@ const VariantList = (props: VariantListProps) => {
   );
 
   const listMarkup = () => {
-    if (!props.variants || props.variants.length === 0) return null;
+    if (!variants || variants.length === 0) return null;
 
     return (
       <>
-        {props.variants.map((item, index) => (
+        {variants.map((item, index) => (
           <div key={item.id}>
             {state.activeId === item.id ? (
               <ActiveItem
                 item={item}
                 onChange={(updated) =>
-                  props.setVariants((prev) =>
+                  setVariants((prev) =>
                     prev.map((p) =>
                       p.id === item.id ? { ...p, ...updated } : p,
                     ),
@@ -274,7 +281,7 @@ const VariantList = (props: VariantListProps) => {
                 onDelete={() => handleChange(item.id, "deleteId")}
               />
             )}
-            {props.variants && index !== props.variants.length - 1 && (
+            {variants && index !== variants.length - 1 && (
               <s-divider />
             )}
           </div>
@@ -285,7 +292,7 @@ const VariantList = (props: VariantListProps) => {
 
   const footerMarkup = () => (
     <div>
-      {props.variants.length > 0 && <s-divider />}
+      {variants.length > 0 && <s-divider />}
       <div
         style={{
           paddingLeft: "1.5rem",
@@ -293,14 +300,14 @@ const VariantList = (props: VariantListProps) => {
           paddingTop: "1rem",
           paddingBottom: "1rem",
           cursor: "pointer",
-          borderBottomLeftRadius: props.variants.length === 0 ? "12px" : "0px",
-          borderBottomRightRadius: props.variants.length === 0 ? "12px" : "0px",
+          borderBottomLeftRadius: variants.length === 0 ? "12px" : "0px",
+          borderBottomRightRadius: variants.length === 0 ? "12px" : "0px",
         }}
         onClick={() => {
           const newVariant: IVariant & { iconType: IconType } = {
             id:
-              props.variants.length > 0
-                ? props.variants[props.variants.length - 1].id + 1
+              variants.length > 0
+                ? variants[variants.length - 1].id + 1
                 : 0,
             name: "",
             iconType: IconType.UploadImage,
@@ -318,7 +325,7 @@ const VariantList = (props: VariantListProps) => {
             },
             iconColour: "#ffffff",
           };
-          props.setVariants((prev) => [...prev, newVariant]);
+          setVariants((prev) => [...prev, newVariant]);
           handleChange(newVariant.id, "activeId");
         }}
       >
@@ -343,9 +350,9 @@ const VariantList = (props: VariantListProps) => {
           flexDirection: "column",
           borderRadius: "12px",
           border: `0.66px solid ${
-            props.inlineError ? "rgba(142,11,33,1)" : "rgba(227,227,227,1)"
+            inlineError ? "rgba(142,11,33,1)" : "rgba(227,227,227,1)"
           }`,
-          backgroundColor: props.inlineError
+          backgroundColor: inlineError
             ? "rgba(254,209,215,1)"
             : "#ffffff",
         }}
@@ -368,7 +375,7 @@ const VariantList = (props: VariantListProps) => {
             commandFor="confirmation-modal"
             command="--hide"
             onClick={() => {
-              props.setVariants((prev) =>
+              setVariants((prev) =>
                 prev.filter((ele) => ele.id !== state.deleteId),
               );
               if (state.activeId === state.deleteId)
