@@ -2,6 +2,7 @@ import { Typography } from "../common";
 import Colorful from "@uiw/react-color-colorful";
 import { hsvaToHex } from "@uiw/color-convert";
 import { ColorPickerProps } from "./types";
+import { CallbackEvent } from "@shopify/polaris-types";
 
 const CustomColorPicker = ({ label, color, onChange }: ColorPickerProps) => {
   const renderColorPicker = () => (
@@ -23,7 +24,10 @@ const CustomColorPicker = ({ label, color, onChange }: ColorPickerProps) => {
           autocomplete="off"
           required={true}
           value={color?.startsWith("#") ? color.slice(1) : color}
-          onChange={(value) => onChange(`#${value}`)}
+          onChange={(event: CallbackEvent<"s-text-field">) => {
+            const value = (event.target as HTMLInputElement)?.value;
+            onChange(`#${value}`)
+          }}
           prefix={"#"}
         />
       </div>

@@ -88,13 +88,13 @@ export const action: ActionFunction = async ({ request, params }) => {
     }
 
     switch (formData.get("formAction")) {
-      case "delete":
+      case "delete": {
         const [deleteResponse] = await resolveAll([
           deleteProductVisualiser(admin, session.shop, numericId),
         ]);
         if (deleteResponse.error) throw new Error(deleteResponse.error);
         return redirect("/app/product-visualisers");
-
+      }
       default: {
         const getCustomFile = (
           prefix: string,
@@ -109,7 +109,7 @@ export const action: ActionFunction = async ({ request, params }) => {
               | File
               | string
               | null,
-          }) as any;
+          }) as Omit<CustomFile, "id"> & { id: string | null };
 
         const parseVariantsWithFiles = (prefix: string, variants: IVariant[]) =>
           variants.map((variant, index) => ({
@@ -202,6 +202,7 @@ export default function ProductVisualiser() {
     isSubmitting && navigation.formData?.get("formAction") === "delete";
 
   const actionData = useActionData();
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { productVisualiser, products, connectedProducts } = useLoaderData<{
     productVisualiser: IProductVisualiser;
     products: Product[];
@@ -263,7 +264,7 @@ export default function ProductVisualiser() {
 
   useEffect(() => {
     if (blocker.state === "blocked") {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      const openBtn = document.getElementById("open-unsaved-modal") as HTMLElement | null;
       openBtn?.click();
     }
   }, [blocker.state]);
@@ -278,7 +279,7 @@ export default function ProductVisualiser() {
         setState((prev) => ({
           ...prev,
           [parent]: {
-            ...(prev[parent] as any),
+            ...(prev[parent] as unknown as Record<string, unknown>),
             [child]: value,
           },
         }));
@@ -293,7 +294,7 @@ export default function ProductVisualiser() {
     const validation = ProductVisualiserSchema.safeParse(editedData);
     if (!validation.success) {
       handleChange(validation, "validation");
-      let errorPayload = parseError(validation);
+      const errorPayload = parseError(validation);
       const { error } = errorPayload;
       shopify.toast.show(`Couldn’t save. ${error}`, {
         duration: 5000,
@@ -337,7 +338,7 @@ export default function ProductVisualiser() {
         if (fileUrl) {
           formData.append(
             `previousVariant${capitalize(fileKey)}Ids[${index}]`,
-            fileId as any,
+            fileId as string,
           );
           formData.append(
             `previousVariant${capitalize(fileKey)}Urls[${index}]`,
@@ -355,7 +356,7 @@ export default function ProductVisualiser() {
         if (fileUrl) {
           formData.append(
             `updatedVariant${capitalize(fileKey)}Ids[${index}]`,
-            fileId as any,
+            fileId as string,
           );
           formData.append(
             `updatedVariant${capitalize(fileKey)}Urls[${index}]`,
@@ -405,6 +406,10 @@ export default function ProductVisualiser() {
   const handleDiscard = () => {
     navigate("/app/product-visualisers");
   };
+
+  const handleHide = () => {
+    if (blocker.state === "blocked") blocker.reset();
+  }
 
   useEffect(() => {
     if (actionData?.success) {
@@ -462,7 +467,7 @@ export default function ProductVisualiser() {
         tone: ToneValue.Critical as "critical",
         accessibilityLabel: "Delete action label",
         onClick: () => {
-          const openBtn = document.getElementById("open-delete-modal") as any;
+          const openBtn = document.getElementById("open-delete-modal") as HTMLElement | null;
           openBtn?.click();
         },
         loading: isDeleting,
@@ -531,7 +536,7 @@ export default function ProductVisualiser() {
           command="--show"
         />
       </div>
-      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes" onHide={handleHide}>
         <s-text>
           You have unsaved changes. If you leave now, your changes will be lost.
           Are you sure you want to continue without saving?
@@ -540,9 +545,7 @@ export default function ProductVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
-          onClick={() => {
-            if (blocker.state === "blocked") blocker.reset();
-          }}
+          onClick={handleHide}
         >
           Cancel
         </s-button>
