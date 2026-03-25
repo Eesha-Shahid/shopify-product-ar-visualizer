@@ -6,13 +6,16 @@ import {
 
 import { BlockHandle } from "app/constants/enums";
 import { authenticate } from "app/shopify.server";
-import { getStatusText, prepareFailedResponse } from "app/utils";
+import { getStatusText, prepareFailedResponse, resolveAll } from "app/utils";
 import { error, log } from "app/utils/logger";
 
 // Types
 import { LoaderFunction, LoaderFunctionArgs } from "react-router";
 
-const getArViewerHtml = (modelUrl: string) => `<!DOCTYPE html>
+const getArViewerHtml = (
+  modelUrl: string,
+  showBranding: boolean,
+) => `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -81,9 +84,17 @@ const getArViewerHtml = (modelUrl: string) => `<!DOCTYPE html>
     }
 
     .branding {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       font-size: 11px;
-      opacity: 0.3;
+      opacity: 0.5;
       margin-top: 2px;
+    }
+
+    .branding img {
+      height: 14px;
+      object-fit: contain;
     }
   </style>
 </head>
@@ -109,7 +120,16 @@ const getArViewerHtml = (modelUrl: string) => `<!DOCTYPE html>
     <span class="not-supported" id="not-supported-msg" style="display:none">
       AR is not supported on this device or browser
     </span>
-    <span class="branding">Powered by ShopXR</span>
+    ${
+      showBranding
+        ? `
+            <div class="branding">
+              <span>Powered by</span>
+              <img src="/assets/ShopXRLogo.png" alt="ShopXR" />
+            </div>
+          `
+        : ""
+    }
   </div>
 
   <script>
@@ -174,7 +194,12 @@ export const loader: LoaderFunction = async ({
       return new Response("Invalid model parameter", { status: 400 });
     }
 
-    return new Response(getArViewerHtml(modelUrl), {
+    const [generalSettings] = await resolveAll([
+      getGeneralSettings(session.shop),
+    ]);
+    const showBranding = generalSettings?.data?.displayBranding === true;
+
+    return new Response(getArViewerHtml(modelUrl, showBranding), {
       headers: { "Content-Type": "text/html" },
     });
   }

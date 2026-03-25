@@ -208,16 +208,6 @@
 </script>
 
 <script>
-  // const getQRCodeURL = (source) => {
-  //   // const domain = "https://shopxr-test-store.myshopify.com";
-  //   // const baseURL = `${domain}${window.location.pathname}`;
-  //   // const baseURL = "https://together-representation-monsters-ashley.trycloudflare.com/ar-viewer";
-  //   const encodedModelPath = encodeURIComponent(btoa(source));
-  //   const timestamp = Date.now();
-  //   const response = await fetch(`/apps/proxy?blockID=ar-viewermodel=${encodedModelPath}&t=${timestamp}`);
-  //   return response;
-  // };
-
   const getQRCodeURL = (source) => {
     const encodedModelPath = encodeURIComponent(btoa(source));
     return `${window.location.origin}/apps/proxy?type=ar-viewer&model=${encodedModelPath}`;

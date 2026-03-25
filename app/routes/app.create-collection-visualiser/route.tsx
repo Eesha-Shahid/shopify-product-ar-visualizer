@@ -159,7 +159,7 @@ export default function CreateCollectionVisualiser() {
 
   useEffect(() => {
     if (blocker.state === "blocked") {
-      const openBtn = document.getElementById("open-unsaved-modal") as any;
+      const openBtn = document.getElementById("open-unsaved-modal") as HTMLElement | null;
       openBtn?.click();
     }
   }, [blocker.state]);
@@ -174,7 +174,7 @@ export default function CreateCollectionVisualiser() {
         setState((prev) => ({
           ...prev,
           [parent]: {
-            ...(prev[parent] as any),
+            ...(prev[parent] as unknown as Record<string, unknown>),
             [child]: value,
           },
         }));
@@ -210,6 +210,10 @@ export default function CreateCollectionVisualiser() {
   const handleDiscard = () => {
     navigate("/app/collection-visualisers");
   };
+
+  const handleHide = () => {
+    if (blocker.state === "blocked") blocker.reset();
+  }
 
   useEffect(() => {
     if (actionData?.error) {
@@ -281,7 +285,7 @@ export default function CreateCollectionVisualiser() {
           command="--show"
         />
       </div>
-      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes" onHide={handleHide}>
         <s-text>
           You have unsaved changes. If you leave now, your changes will be lost.
           Are you sure you want to continue without saving?
@@ -290,10 +294,7 @@ export default function CreateCollectionVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
-          onClick={() => {
-            if (blocker.state === "blocked") blocker.reset();
-          }}
-        >
+          onClick={handleHide}>
           Cancel
         </s-button>
         <s-button

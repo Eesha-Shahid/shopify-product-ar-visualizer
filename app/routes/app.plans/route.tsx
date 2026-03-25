@@ -6,6 +6,8 @@ import {
   getProductVisualisers,
   cancelSubscription,
   sendCustomConfiguratorEmail,
+  getGeneralSettings,
+  updateGeneralSettings,
 } from "app/api";
 import {
   CustomConfiguratorForm,
@@ -39,12 +41,26 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const { session, billing } = await authenticate.admin(request);
     const billingRes = await billing.check();
     const { appSubscriptions } = billingRes;
-    const [productVisualisers] = await resolveAll([
+
+    const currentPlan =
+      appSubscriptions.length > 0 ? appSubscriptions[0].name : null;
+    const [productVisualisers, generalSettings] = await resolveAll([
       getProductVisualisers(session.shop),
+      getGeneralSettings(session.shop),
     ]);
+
+    if (
+      currentPlan !== PlanType.ADVANCED_PLAN &&
+      generalSettings.data &&
+      generalSettings.data.displayBranding === false
+    ) {
+      await updateGeneralSettings(generalSettings.id, {
+        ...generalSettings,
+        displayBranding: true,
+      })
+    }
     return {
-      currentPlan:
-        appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
+      currentPlan,
       productVisualisers: productVisualisers.data,
     };
   } catch (error) {
