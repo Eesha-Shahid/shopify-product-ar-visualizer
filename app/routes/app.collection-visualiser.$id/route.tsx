@@ -290,6 +290,10 @@ export default function CollectionVisualiser() {
     navigate("/app/collection-visualisers");
   };
 
+  const handleHide = () => {
+    if (blocker.state === "blocked") blocker.reset();
+  }
+
   useEffect(() => {
     if (actionData?.success) {
       shopify.toast.show(actionData.message, {
@@ -418,7 +422,7 @@ export default function CollectionVisualiser() {
           command="--show"
         />
       </div>
-      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes">
+      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes" onHide={handleHide}>
         <s-text>
           You have unsaved changes. If you leave now, your changes will be lost.
           Are you sure you want to continue without saving?
@@ -427,10 +431,7 @@ export default function CollectionVisualiser() {
           slot="secondary-actions"
           commandFor="unsaved-modal-settings"
           command="--hide"
-          onClick={() => {
-            if (blocker.state === "blocked") blocker.reset();
-          }}
-        >
+          onClick={handleHide}>
           Cancel
         </s-button>
         <s-button

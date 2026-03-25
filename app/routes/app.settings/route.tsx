@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CustomColorPicker,
   CustomSelect,
@@ -140,6 +140,7 @@ export default function Settings() {
   const [currentSettings, setCurrentSettings] = useState<SettingsData>(
     generalSettings ?? defaultSettings,
   );
+  const submittedSettingsRef = useRef<SettingsData | null>(null);
 
   const isDirty = useMemo(
     () => JSON.stringify(currentSettings) !== JSON.stringify(savedSettings),
@@ -159,6 +160,20 @@ export default function Settings() {
     }
   }, [blocker.state, isDirty]);
 
+  useEffect(() => {
+    if (!fetcher.data) return;
+
+    if (fetcher.data.success && submittedSettingsRef.current) {
+      setSavedSettings(submittedSettingsRef.current);
+      submittedSettingsRef.current = null;
+    }
+
+    shopify.toast.show(fetcher.data.message, {
+      duration: 3000,
+      isError: !fetcher.data.success,
+    });
+  }, [fetcher.data]);
+
   const handleSubmit = () => {
     const formData = new FormData();
     formData.append("formAction", "save");
@@ -168,6 +183,7 @@ export default function Settings() {
     if (generalSettings) {
       formData.append("id", String((generalSettings as IGeneralSettings).id));
     }
+    submittedSettingsRef.current = { ...currentSettings };
     fetcher.submit(formData, { method: "post" });
   };
 
@@ -251,19 +267,6 @@ export default function Settings() {
       />
     </s-stack>
   );
-
-  useEffect(() => {
-    if (fetcher.data?.success) {
-      setSavedSettings(currentSettings);
-    }
-
-    if (fetcher.data) {
-      shopify.toast.show(fetcher.data.message, {
-        duration: 3000,
-        isError: !fetcher.data.success,
-      });
-    }
-  }, [fetcher.data, currentSettings]);
 
   return (
     <PageLayout

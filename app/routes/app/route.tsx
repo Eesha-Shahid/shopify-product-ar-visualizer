@@ -9,23 +9,40 @@ import {
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "app/shopify.server";
-import { getGeneralSettings } from "app/api";
+import { getGeneralSettings, updateGeneralSettings } from "app/api";
 
 // Types
 import { resolveAll } from "app/utils";
 import { SegmentedControl } from "app/components";
 import { SEGMENT_OPTIONS } from "app/constants";
+import { PlanType } from "app/constants/enums";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
   const { appSubscriptions, hasActivePayment } = await billing.check();
 
+  const currentPlan =
+    appSubscriptions.length > 0 ? appSubscriptions[0].name : null;
+
   const [response] = await resolveAll([getGeneralSettings(session.shop)]);
+  const generalSettings = response.data;
+
+  if (
+    currentPlan !== PlanType.ADVANCED_PLAN &&
+    generalSettings.data &&
+    generalSettings.displayBranding === false
+  ) {
+    await updateGeneralSettings(generalSettings.id, {
+      ...generalSettings,
+      displayBranding: true,
+    });
+  }
+
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
     hasActivePayment,
-    currentPlan: appSubscriptions.length > 0 ? appSubscriptions[0].name : null,
-    generalSettings: response.data,
+    currentPlan,
+    generalSettings,
   };
 };
 
@@ -34,8 +51,7 @@ export default function App() {
   const navigation = useNavigation();
 
   const isLoading =
-    navigation.state !== "idle" &&
-    navigation.formAction === undefined;
+    navigation.state !== "idle" && navigation.formAction === undefined;
 
   return (
     <AppProvider embedded apiKey={apiKey}>
