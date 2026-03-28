@@ -23,7 +23,11 @@ const getGeneralSettings = async (admin: AdminApiContext, shop: string) => {
         ? true
         : generalSettings?.displayBranding;
     return prepareSuccessResponse(
-      {...generalSettings, displayBranding},
+      {
+        generalSettings: generalSettings
+          ? { ...generalSettings, displayBranding }
+          : null,
+      },
       "General Settings Fetched Successfully",
     );
   } catch (error) {
