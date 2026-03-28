@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { prepareFailedResponse, prepareSuccessResponse } from "app/utils";
 import type { ICollectionVisualiser } from "app/models";
 import db from 'app/db.server'

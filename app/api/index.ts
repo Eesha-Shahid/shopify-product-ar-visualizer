@@ -8,9 +8,9 @@ import {
 } from "./product-visualiser.server";
 
 import {
+  getAllProducts,
   getOtherConnectedProducts,
   getConnectedProducts,
-  getProductList,
   deleteConnectedProduct,
   deleteConnectedProducts,
   addConnectedProducts,
@@ -48,17 +48,18 @@ import {
   getVariantsByProductId,
 } from "./proxy.server";
 
-import { uploadToStorage, deleteFromStorage } from "./shopify/shopify.server";
+import { uploadToStorage, deleteFromStorage, getCurrentPlan } from "./shopify/shopify.server";
 import { deleteFiles, uploadFile } from "./file.server";
 import { deleteVariants } from "./variant.server";
 import { sendCustomConfiguratorEmail, sendNewModelRequest } from "./resend/resend.server";
+import { getProductList } from "./product.server";
 
 export {
   // Connected Products
+  getAllProducts,
   getOtherConnectedProducts,
   getConnectedProducts,
   getProductVisualiserByProductId,
-  getProductList,
   deleteConnectedProduct,
   deleteConnectedProducts,
   addConnectedProducts,
@@ -99,6 +100,9 @@ export {
   updateConnectedPages,
   getAllPages,
 
+  // Products
+  getProductList,
+
   // Proxy
   getCollectionVisualiserByPageId,
   getVariantsByProductId,
@@ -110,6 +114,7 @@ export {
   // Shopify APIs
   uploadToStorage,
   deleteFromStorage,
+  getCurrentPlan,
 
   // Resend
   sendCustomConfiguratorEmail,

@@ -358,7 +358,6 @@
         let imperialUnit = 'feet';
         let decimalUnit = 0;
         let displayBranding = true;
-        let buttonTextColour = true;
 
         try {
           const response = await fetch(`/apps/proxy?type=defaults`);
@@ -371,7 +370,6 @@
             decimalUnit = parseInt(generalSettings.decimalUnit) || 0;
             decimalUnit = Math.min(Math.max(decimalUnit, 0), 3);
             displayBranding = generalSettings.displayBranding;
-            buttonTextColour = generalSettings.buttonTextColour;
           }
         } catch (err) {
           console.warn('Using fallback units:', metricUnit, imperialUnit);

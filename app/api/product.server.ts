@@ -1,0 +1,49 @@
+import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
+import { prepareFailedResponse, prepareSuccessResponse, resolveAll } from "app/utils";
+import { GET_PRODUCTS_LIST } from "./shopify/query";
+import { IProductVariant } from "app/models";
+
+const getProductList = async(admin: AdminApiContext): Promise<Response> => {
+  try {
+    let hasNextPage = true;
+    let endCursor: string | null = null;
+    const allProducts: any[] = [];
+
+    while (hasNextPage) {
+      const [response] = await resolveAll([
+        admin.graphql(GET_PRODUCTS_LIST, { variables: { first: 250, after: endCursor } }),
+      ]);
+      if (response.error) throw new Error(response.error);
+
+      const { nodes, pageInfo } = response.data.products;
+      allProducts.push(...nodes.map((node: any) => node));
+
+      hasNextPage = pageInfo.hasNextPage;
+      endCursor = pageInfo.endCursor;
+    }
+  
+    const products = allProducts.flatMap(
+      (product: { 
+        title: string, 
+        featuredMedia: { preview: { image: { url: string } } },
+        onlineStorePreviewUrl: string,
+        variants: { nodes: IProductVariant[] },
+        vendor: string
+      }) =>
+        (product.variants?.nodes ?? []).map((variant: IProductVariant) => ({
+          ...variant,
+          title: variant.displayName,
+          id: Number(String(variant.id).split("/").pop()),
+          url: variant.media?.nodes?.[0]?.preview.image?.url ?? product.featuredMedia?.preview?.image?.url,
+          onlineStorePreviewUrl: product.onlineStorePreviewUrl,
+          vendor: product.vendor,
+        }))
+    );
+    
+    return prepareSuccessResponse(products, "Product List Fetched Successfully")
+  } catch (error) {
+    return prepareFailedResponse(error, "Failed to Fetch Product List")
+  }
+}
+
+export { getProductList }

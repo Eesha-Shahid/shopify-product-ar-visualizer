@@ -54,7 +54,7 @@ const ProductVisualiserForm = ({
 
   useEffect(() => {
     if (validation && !validation.success) {
-      let errorPayload = parseError(validation);
+      const errorPayload = parseError(validation);
       const { field, key, index } = errorPayload;
       setErrorPayload(errorPayload);
       setTimeout(() => {
@@ -146,7 +146,7 @@ const ProductVisualiserForm = ({
         <s-stack direction="inline" columnGap="large-500">
           <CustomTabs
             label="Metric Units"
-            options={Object.keys(metricLabels).map((unit, i) => ({
+            options={Object.keys(metricLabels).map(unit => ({
               label: unit,
               value: unit.toLowerCase(),
             }))}
@@ -157,7 +157,7 @@ const ProductVisualiserForm = ({
           />
           <CustomTabs
             label="Imperial Units"
-            options={Object.keys(imperialLabels).map((unit, i) => ({
+            options={Object.keys(imperialLabels).map(unit => ({
               label: unit,
               value: unit.toLowerCase(),
             }))}

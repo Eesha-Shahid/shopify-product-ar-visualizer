@@ -218,7 +218,11 @@ const createProductVisualiser = async (
     });
 
     const [connectedProducts] = await resolveAll([
-      addConnectedProducts(visualiser.id, productVisualiser.connectedProducts),
+      addConnectedProducts(
+        productVisualiser.shop,
+        visualiser.id,
+        productVisualiser.connectedProducts,
+      ),
     ]);
     if (connectedProducts.error) {
       throw new Error(connectedProducts.error);
@@ -374,98 +378,6 @@ const updateProductVisualiser = async (
         };
       }),
     );
-
-    // const processedVariants = await Promise.all(
-    //   productVisualiser.variants.map(async (variant) => {
-    //     const uploaded: Record<"glbFile" | "usdzFile" | "iconFile", any> = {
-    //       glbFile: undefined,
-    //       usdzFile: undefined,
-    //       iconFile: undefined,
-    //     };
-
-    //     const fileConfig = [
-    //       {
-    //         key: "glbFile" as const,
-    //         label: "GLB file",
-    //         type: FileUploadType.Glb,
-    //       },
-    //       {
-    //         key: "usdzFile" as const,
-    //         label: "USDZ file",
-    //         type: FileUploadType.Usdz,
-    //       },
-    //       {
-    //         key: "iconFile" as const,
-    //         label: "Icon file",
-    //         type: FileUploadType.Image,
-    //       },
-    //     ];
-
-    //     for (const { key, label, type } of fileConfig) {
-    //       if (key === "iconFile") {
-    //         if (variant.iconType === IconType.UploadImage) {
-    //           const fileData = variant[key] as CustomFile;
-    //           const previousVariant = previousVisualiser.variants.find(
-    //             (item) => variant.id === item.id,
-    //           );
-    //           // Check if the url is file
-    //           if (fileData?.url && fileData.url instanceof File) {
-    //             if (previousVariant?.iconFile?.id) {
-    //               fileIdsToDelete.push(previousVariant.iconFile.id);
-    //             }
-    //             const [uploadedIcon] = await resolveAll([
-    //               uploadFile(admin, fileData.url as File, label, type),
-    //             ]);
-    //             if (uploadedIcon.error) {
-    //               throw new Error(uploadedIcon.error);
-    //             }
-    //             uploaded[key] = uploadedIcon.data;
-    //           } else {
-    //             // No change
-    //             uploaded[key] = previousVariant?.iconFile;
-    //           }
-    //         }
-    //       } else {
-    //         const fileData = variant[key] as CustomFile;
-
-    //         if (fileData?.url && fileData.url instanceof File) {
-    //           if (fileData.id) {
-    //             fileIdsToDelete.push(fileData.id);
-    //           }
-    //           const [uploadedFile] = await resolveAll([
-    //             uploadFile(admin, fileData.url as File, label, type),
-    //           ]);
-    //           if (uploadedFile.error) {
-    //             throw new Error(uploadedFile.error);
-    //           }
-    //           uploaded[key] = uploadedFile.data;
-    //         }
-    //       }
-    //     }
-
-    //     return {
-    //       ...variant,
-    //       iconColour:
-    //         variant.iconType === IconType.SelectColour
-    //           ? variant.iconColour
-    //           : null,
-    //       iconFile:
-    //         uploaded.iconFile && uploaded.iconFile.id
-    //           ? { connect: uploaded.iconFile }
-    //           : { disconnect: true },
-    //       glbFile: uploaded.glbFile?.id
-    //         ? { connect: uploaded.glbFile }
-    //         : variant.glbFile?.id
-    //           ? { connect: variant.glbFile }
-    //           : undefined,
-    //       usdzFile: uploaded.usdzFile?.id
-    //         ? { connect: uploaded.usdzFile }
-    //         : variant.usdzFile?.id
-    //           ? { connect: variant.usdzFile }
-    //           : undefined,
-    //     };
-    //   }),
-    // );
 
     // ---------------- DB Operations ----------------
     const toCreate = processedVariants

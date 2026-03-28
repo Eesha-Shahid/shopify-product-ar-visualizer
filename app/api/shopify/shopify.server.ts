@@ -3,7 +3,7 @@ import { resourceTypeMap, mimeTypesMap, contentTypeMap } from "app/constants";
 import {
   FileUploadStatus,
   FileUploadType,
-  StatusType,
+  PlanType,
 } from "app/constants/enums";
 import {
   prepareFailedResponse,
@@ -11,12 +11,12 @@ import {
   resolveAll,
 } from "app/utils";
 import { FILE_CREATE, FILE_DELETE, STAGED_UPLOADS_CREATE } from "./mutation";
-import { GET_FILE } from "./query";
+import { GET_CURRENT_APP, GET_FILE } from "./query";
 import { HttpError } from "app/utils/error";
 import { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 
 const stagedUploadsCreate = async (
-  admin: any,
+  admin: AdminApiContext,
   file: { name: any; type: any; size: any },
   input: { resourceType: string; mimeType: string },
 ) => {
@@ -94,7 +94,7 @@ const uploadToStagedTarget = async (
 };
 
 const registerAsset = async (
-  admin: any,
+  admin: AdminApiContext,
   resourceUrl: string,
   alt: string,
   contentType: string,
@@ -133,7 +133,7 @@ const registerAsset = async (
 };
 
 const fetchFile = async (
-  admin: any,
+  admin: AdminApiContext,
   fileID: string,
   field: "url" | "status",
 ): Promise<Response> => {
@@ -176,7 +176,7 @@ const fetchFile = async (
 };
 
 const fileStatusPoll = async (
-  admin: any,
+  admin: AdminApiContext,
   file: {
     id: string;
     name: string;
@@ -312,4 +312,23 @@ const deleteFromStorage = async (
   }
 };
 
-export { uploadToStorage, deleteFromStorage };
+const getCurrentPlan = async (admin: AdminApiContext): Promise<Response> => {
+  try {
+    const [billingResponse] = await resolveAll([
+      admin.graphql(GET_CURRENT_APP),
+    ]);
+    const activeSubscriptions =
+      billingResponse?.data?.currentAppInstallation?.activeSubscriptions ?? [];
+    const currentSubscription = activeSubscriptions[0] ?? null;
+    return prepareSuccessResponse(
+      activeSubscriptions.length > 0
+        ? currentSubscription?.name
+        : PlanType.STARTER_PLAN,
+      "Current Plan Fetched Successfully",
+    );
+  } catch (error) {
+    return prepareFailedResponse(error, "Failed to Fetch Current Plan");
+  }
+};
+
+export { uploadToStorage, deleteFromStorage, getCurrentPlan };

@@ -23,7 +23,7 @@
       const responseData = await response.json();
       const generalSettings = responseData.data;
 
-      let buttonBgColor, buttonTextColour, displayBranding = true
+      let buttonBgColor, buttonTextColour;
       if (generalSettings) {
         buttonBgColor = generalSettings.buttonBgColor
         buttonTextColour = generalSettings.buttonTextColour

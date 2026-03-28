@@ -7,16 +7,6 @@ import { prepareFailedResponse, resolveAll } from "app/utils";
 import type { ActionFunctionArgs, LoaderFunction, LoaderFunctionArgs } from "react-router";
 import type { NewModelFormType } from "app/models";
 
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
-  const formData = Object.fromEntries(await request.formData());
-  return await sendNewModelRequest({
-    ...(formData as unknown as NewModelFormType),
-    products: JSON.parse(formData.products as string),
-    shop: `https://${session.shop}`,
-  });
-};
-
 export const loader: LoaderFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
@@ -27,6 +17,16 @@ export const loader: LoaderFunction = async ({
   } catch (error) {
     return prepareFailedResponse(error, "Failed to Fetch Create 3D Model Data");
   }
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const formData = Object.fromEntries(await request.formData());
+  return await sendNewModelRequest({
+    ...(formData as unknown as NewModelFormType),
+    products: JSON.parse(formData.products as string),
+    shop: `https://${session.shop}`,
+  });
 };
 
 export default function Create3DModel() {

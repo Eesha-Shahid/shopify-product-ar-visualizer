@@ -21,7 +21,7 @@ export interface PageItem extends Omit<IProduct,
   thumbnail?: string;
   disabled?: boolean;
   type: 'page' | 'product'
-};
+}
 
 const getPageSettings = async (shop: string): Promise<Response> => {
   try {

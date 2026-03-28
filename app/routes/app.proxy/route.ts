@@ -159,13 +159,13 @@ export const loader: LoaderFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   const ctx = "proxy.tsx";
-  const { session, storefront } = await authenticate.public.appProxy(request);
+  const { admin, session, storefront } = await authenticate.public.appProxy(request);
   log(ctx, "Incoming App Proxy Request", {
     shop: session?.shop,
     host: request.headers.get("host"),
   });
 
-  if (!session || !storefront) {
+  if (!session || !storefront || !admin) {
     return prepareFailedResponse("You are not authorized", null, 401);
   }
 
@@ -174,7 +174,7 @@ export const loader: LoaderFunction = async ({
   const type = url.searchParams.get("type");
 
   if (type === "defaults") {
-    return await getGeneralSettings(session.shop);
+    return await getGeneralSettings(admin, session.shop);
   }
 
   // AR Viewer — returns a standalone HTML page for QR code scanning
@@ -195,7 +195,7 @@ export const loader: LoaderFunction = async ({
     }
 
     const [generalSettings] = await resolveAll([
-      getGeneralSettings(session.shop),
+      getGeneralSettings(admin, session.shop),
     ]);
     const showBranding = generalSettings?.data?.displayBranding === true;
 

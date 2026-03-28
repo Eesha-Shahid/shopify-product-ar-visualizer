@@ -52,9 +52,9 @@ export const loader: LoaderFunction = async ({
   request,
 }: LoaderFunctionArgs) => {
   try {
-    const { session } = await authenticate.admin(request);
+    const { admin, session } = await authenticate.admin(request);
     const [generalSettings] = await resolveAll([
-      getGeneralSettings(session.shop),
+      getGeneralSettings(admin, session.shop),
     ]);
     return { generalSettings: generalSettings.data };
   } catch (error) {

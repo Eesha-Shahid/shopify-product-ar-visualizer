@@ -142,9 +142,7 @@ export default function CreateCollectionVisualiser() {
     bannerState: {
       content: null,
       visible: false,
-    },
-    isDirty: false,
-    leaveDirty: false,
+    }    
   });
 
   const isDirty = useMemo(
