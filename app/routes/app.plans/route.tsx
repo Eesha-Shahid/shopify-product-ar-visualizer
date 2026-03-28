@@ -6,8 +6,6 @@ import {
   getProductVisualisers,
   cancelSubscription,
   sendCustomConfiguratorEmail,
-  getGeneralSettings,
-  updateGeneralSettings,
 } from "app/api";
 import {
   CustomConfiguratorForm,
@@ -44,21 +42,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
     const currentPlan =
       appSubscriptions.length > 0 ? appSubscriptions[0].name : null;
-    const [productVisualisers, generalSettings] = await resolveAll([
+    const [productVisualisers] = await resolveAll([
       getProductVisualisers(session.shop),
-      getGeneralSettings(session.shop),
     ]);
 
-    if (
-      currentPlan !== PlanType.ADVANCED_PLAN &&
-      generalSettings.data &&
-      generalSettings.data.displayBranding === false
-    ) {
-      await updateGeneralSettings(generalSettings.id, {
-        ...generalSettings,
-        displayBranding: true,
-      })
-    }
     return {
       currentPlan,
       productVisualisers: productVisualisers.data,
@@ -160,6 +147,7 @@ interface PlanMapItem {
 
 export default function Plans() {
   const fetcher = useFetcher<{ confirmationUrl?: string; plan?: PlanType }>();
+  const [resetStarter, setResetStarter] = useState(false);
   const { currentPlan, productVisualisers } = useLoaderData<{
     currentPlan: string | null;
     productVisualisers: IProductVisualiser[];
@@ -239,6 +227,10 @@ export default function Plans() {
       ...initialModalState,
       filteredVisualisers: prev.filteredVisualisers,
     }));
+    setResetStarter(true);
+
+    // reset the trigger immediately after to allow future resets
+    setTimeout(() => setResetStarter(false), 0);
   }, [initialModalState]);
 
   const isRemoveDisabled = () => {
@@ -320,6 +312,7 @@ export default function Plans() {
           isCurrent={plan.isCurrent}
           fetcherState={fetcher.state}
           confirmationUrl={plan.confirmationUrl ?? null}
+          resetTrigger={plan.key === PlanType.STARTER_PLAN ? resetStarter : false}
           onClick={() => {
             const skuLimit = Number(getVisualiserSkuLimit(plan.key));
             setModal((prev) => ({

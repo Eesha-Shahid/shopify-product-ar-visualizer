@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/no-static-element-interactions */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capitalize, getToneForLabel } from "app/utils";
 import {
@@ -26,16 +27,6 @@ function ConnectedItems<T extends ItemProps>(props: ConnectedItemsProps<T>) {
       filtered: [],
     },
   });
-
-  const handleChange = useCallback(
-    (value: unknown, fieldName: keyof ConnectedItemsState<ItemProps>) => {
-      setState((prev) => ({
-        ...prev,
-        [fieldName]: value as any,
-      }));
-    },
-    [],
-  );
 
   useEffect(() => {
     modalRef.current = document.getElementById(

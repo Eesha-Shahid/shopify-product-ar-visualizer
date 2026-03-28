@@ -12,6 +12,7 @@ interface PricingCardProps {
   fetcherState: "idle" | "loading" | "submitting";
   confirmationUrl: string | null
   onClick: () => void;
+  resetTrigger?: boolean;
 }
 
 const PricingCard = ({
@@ -23,7 +24,8 @@ const PricingCard = ({
   isCurrent,
   fetcherState,
   confirmationUrl,
-  onClick
+  onClick,
+  resetTrigger
 }: PricingCardProps) => {
   const [isClicked, setIsClicked] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -40,6 +42,13 @@ const PricingCard = ({
       setIsLoading(false);
     }
   }, [confirmationUrl])
+
+  useEffect(() => {
+    if (resetTrigger) {
+      setIsClicked(false);
+      setIsLoading(false);
+    }
+  }, [resetTrigger])
 
   return (
     <div

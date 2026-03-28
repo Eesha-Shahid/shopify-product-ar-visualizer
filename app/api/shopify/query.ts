@@ -61,3 +61,15 @@ export const GET_FILE = (fileID: string) => `
     }
   }
 `;
+
+export const GET_CURRENT_APP = `#graphql
+  query AppCurrentBillingPlan {
+    currentAppInstallation {
+      activeSubscriptions {
+        id
+        name
+        status
+      }
+    }
+  }
+`;

@@ -21,8 +21,8 @@ import {
 } from "react-router";
 import {
   deleteProductVisualiser,
+  getAllProducts,
   getConnectedProducts,
-  getProductList,
   getProductVisualiserByID,
   updateConnectedProducts,
   updateProductVisualiser,
@@ -48,6 +48,7 @@ export const loader: LoaderFunction = async ({ request, params }) => {
   const { session, admin } = await authenticate.admin(request);
   const { id } = params;
   const numericId = Number(id);
+  const shop = session.shop;
 
   if (!id || isNaN(numericId)) {
     throw new HttpError("Missing or invalid visualiser ID", 400);
@@ -55,9 +56,9 @@ export const loader: LoaderFunction = async ({ request, params }) => {
 
   try {
     const [productVisualiser, connectedProducts, products] = await resolveAll([
-      getProductVisualiserByID(session.shop, numericId),
-      getConnectedProducts(numericId),
-      getProductList(admin, numericId),
+      getProductVisualiserByID(shop, numericId),
+      getConnectedProducts(shop, numericId),
+      getAllProducts(admin, shop, numericId),
     ]);
 
     return {
@@ -158,6 +159,7 @@ export const action: ActionFunction = async ({ request, params }) => {
               },
             ),
             updateConnectedProducts(
+              session.shop,
               numericId,
               JSON.parse(String(formData.get("newConnections"))) as string[],
               JSON.parse(

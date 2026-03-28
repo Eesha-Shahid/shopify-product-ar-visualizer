@@ -1,42 +1,31 @@
 import {
   HeadersFunction,
+  isRouteErrorResponse,
   LoaderFunctionArgs,
   Outlet,
   useLoaderData,
   useNavigation,
-  useRouteError,
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "app/shopify.server";
-import { getGeneralSettings, updateGeneralSettings } from "app/api";
+import { getGeneralSettings } from "app/api";
 
 // Types
 import { resolveAll } from "app/utils";
 import { SegmentedControl } from "app/components";
 import { SEGMENT_OPTIONS } from "app/constants";
-import { PlanType } from "app/constants/enums";
+import { Route } from "./+types/route";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { billing, session } = await authenticate.admin(request);
+  const { admin, billing, session } = await authenticate.admin(request);
   const { appSubscriptions, hasActivePayment } = await billing.check();
 
   const currentPlan =
     appSubscriptions.length > 0 ? appSubscriptions[0].name : null;
 
-  const [response] = await resolveAll([getGeneralSettings(session.shop)]);
+  const [response] = await resolveAll([getGeneralSettings(admin, session.shop)]);
   const generalSettings = response.data;
-
-  if (
-    currentPlan !== PlanType.ADVANCED_PLAN &&
-    generalSettings.data &&
-    generalSettings.displayBranding === false
-  ) {
-    await updateGeneralSettings(generalSettings.id, {
-      ...generalSettings,
-      displayBranding: true,
-    });
-  }
 
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
@@ -86,9 +75,105 @@ export default function App() {
 }
 
 // Shopify needs Remix to catch some thrown responses, so that their headers are included in the response.
-export function ErrorBoundary() {
-  return boundary.error(useRouteError());
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const isRouteError = isRouteErrorResponse(error);
+
+  const title = isRouteError
+    ? `${error.status} ${error.statusText}`
+    : error instanceof Error
+    ? "Something went wrong"
+    : "Unknown Error";
+
+  const message = isRouteError
+    ? error.data
+    : error instanceof Error
+    ? error.message
+    : "An unexpected error occurred.";
+
+  return (
+    <div style={styles.container}>
+      <div style={styles.card}>
+        <h1 style={styles.title}>{title}</h1>
+
+        <p style={styles.message}>{message}</p>
+
+        {error instanceof Error && error.stack && (
+          <details style={styles.details}>
+            <summary style={styles.summary}>View stack trace</summary>
+            <pre style={styles.stack}>{error.stack}</pre>
+          </details>
+        )}
+
+        <div style={styles.actions}>
+          <button style={styles.button} onClick={() => window.location.reload()}>
+            Reload Page
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
+
+const styles: Record<string, React.CSSProperties> = {
+  container: {
+    height: "100vh",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#f5f5f5",
+    padding: "16px",
+  },
+  card: {
+    maxWidth: "500px",
+    width: "100%",
+    backgroundColor: "#fff",
+    borderRadius: "12px",
+    padding: "24px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+    border: "1px solid #e5e5e5",
+  },
+  title: {
+    margin: 0,
+    marginBottom: "12px",
+    fontSize: "22px",
+    color: "#d32f2f",
+  },
+  message: {
+    margin: 0,
+    marginBottom: "16px",
+    color: "#333",
+    lineHeight: 1.5,
+  },
+  details: {
+    marginTop: "12px",
+    backgroundColor: "#fafafa",
+    padding: "10px",
+    borderRadius: "6px",
+    border: "1px solid #eee",
+  },
+  summary: {
+    cursor: "pointer",
+    fontWeight: 500,
+    marginBottom: "6px",
+  },
+  stack: {
+    fontSize: "12px",
+    whiteSpace: "pre-wrap",
+    wordBreak: "break-word",
+  },
+  actions: {
+    marginTop: "20px",
+    textAlign: "right",
+  },
+  button: {
+    padding: "8px 14px",
+    borderRadius: "6px",
+    border: "none",
+    backgroundColor: "#000",
+    color: "#fff",
+    cursor: "pointer",
+  },
+};
 
 export const headers: HeadersFunction = (headersArgs) => {
   return boundary.headers(headersArgs);

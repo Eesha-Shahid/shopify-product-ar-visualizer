@@ -206,8 +206,6 @@ export default function CollectionVisualiser() {
       content: null,
       visible: false,
     },
-    isDirty: false,
-    leaveDirty: false,
   });
 
   const isDirty = useMemo(

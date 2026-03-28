@@ -1,50 +1,65 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
-import {
-  useNavigation,
-  useNavigate,
-  useRouteLoaderData,
-  redirect,
-  useSubmit,
-  useActionData,
-  useBlocker,
-} from "react-router";
-import {
-  ImperialUnit,
-  MetricUnit,
-  StatusType,
-  ToneValue,
-  ButtonVariant,
-  IconType,
-  PlanType,
-} from "app/constants/enums";
 import { PageLayout, ProductVisualiserForm } from "app/components";
+import { createProductVisualiser, getAllProducts } from "app/api";
+import { authenticate } from "app/shopify.server";
 import {
   capitalize,
   parseError,
-  prepareFailedResponse,
   resolveAll,
+  prepareFailedResponse,
 } from "app/utils";
-import { createProductVisualiser, getProductList } from "app/api";
+import {
+  redirect,
+  useSubmit,
+  useBlocker,
+  useNavigate,
+  useNavigation,
+  useActionData,
+  useRouteLoaderData,
+} from "react-router";
+import {
+  IconType,
+  PlanType,
+  ToneValue,
+  MetricUnit,
+  StatusType,
+  ImperialUnit,
+  ButtonVariant,
+} from "app/constants/enums";
 
 // Types
+import { ProductVisualiserSchema } from "app/definitions/validators/product-visualiser";
+import {
+  ProductVisualiserState,
+  ProductVisualiserFormState,
+} from "app/components/product-visualiser/types";
 import type {
   ActionFunction,
-  ActionFunctionArgs,
   LoaderFunction,
+  ActionFunctionArgs,
   LoaderFunctionArgs,
 } from "react-router";
 import type {
-  IRootData,
-  IProductVisualiser,
   IVariant,
+  IRootData,
   CustomFile,
+  IProductVisualiser,
 } from "app/models";
-import { authenticate } from "app/shopify.server";
-import { ProductVisualiserSchema } from "app/definitions/validators/product-visualiser";
-import {
-  ProductVisualiserFormState,
-  ProductVisualiserState,
-} from "app/components/product-visualiser/types";
+
+export const loader: LoaderFunction = async ({
+  request,
+}: ActionFunctionArgs) => {
+  try {
+    const { admin, session } = await authenticate.admin(request);
+    const [products] = await resolveAll([getAllProducts(admin, session.shop)]);
+    return { products: products.data };
+  } catch (error) {
+    return prepareFailedResponse(
+      error,
+      "Failed to Fetch Create Product Visualiser Data",
+    );
+  }
+};
 
 export const action: ActionFunction = async ({
   request,
@@ -110,21 +125,6 @@ export const action: ActionFunction = async ({
     return redirect("/app/product-visualisers");
   } catch (error) {
     return prepareFailedResponse(error, "Failed to Create Product Visualiser");
-  }
-};
-
-export const loader: LoaderFunction = async ({
-  request,
-}: ActionFunctionArgs) => {
-  try {
-    const { admin } = await authenticate.admin(request);
-    const [products] = await resolveAll([getProductList(admin)]);
-    return { products: products.data };
-  } catch (error) {
-    return prepareFailedResponse(
-      error,
-      "Failed to Fetch Create Product Visualiser Data",
-    );
   }
 };
 
@@ -299,7 +299,7 @@ export default function CreateProductVisualiser() {
 
   const handleHide = () => {
     if (blocker.state === "blocked") blocker.reset();
-  }
+  };
 
   useEffect(() => {
     if (actionData?.error) {
@@ -368,7 +368,11 @@ export default function CreateProductVisualiser() {
           command="--show"
         />
       </div>
-      <s-modal id="unsaved-modal-settings" heading="Unsaved Changes" onHide={handleHide}>
+      <s-modal
+        id="unsaved-modal-settings"
+        heading="Unsaved Changes"
+        onHide={handleHide}
+      >
         <s-text>
           You have unsaved changes. If you leave now, your changes will be lost.
           Are you sure you want to continue without saving?
