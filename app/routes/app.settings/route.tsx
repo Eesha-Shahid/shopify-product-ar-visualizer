@@ -56,6 +56,7 @@ export const loader: LoaderFunction = async ({
     const [generalSettings] = await resolveAll([
       getGeneralSettings(admin, session.shop),
     ]);
+    if (generalSettings.error) throw new Error(generalSettings.error)
     return { generalSettings: generalSettings.data };
   } catch (error) {
     return prepareFailedResponse(error, "Failed to Fetch Settings Data");

@@ -15,15 +15,20 @@ const getGeneralSettings = async (admin: AdminApiContext, shop: string) => {
     if (!shop) throw new HttpError("Unauthorized Access", 401);
     const [currentPlan] = await resolveAll([getCurrentPlan(admin)]);
     if (currentPlan.error) throw new Error(currentPlan.error);
-    const generalSettings = await db.generalSettings.findFirst({
+    const data = await db.generalSettings.findFirst({
       where: { shop: shop },
     });
-    const displayBranding =
-      currentPlan.data !== PlanType.ADVANCED_PLAN || !generalSettings
-        ? true
-        : generalSettings?.displayBranding;
+    const generalSettings = data
+      ? {
+          ...data,
+          displayBranding:
+            currentPlan.data !== PlanType.ADVANCED_PLAN || !data
+              ? true
+              : data?.displayBranding,
+        }
+      : null;
     return prepareSuccessResponse(
-      {...generalSettings, displayBranding},
+      generalSettings,
       "General Settings Fetched Successfully",
     );
   } catch (error) {
