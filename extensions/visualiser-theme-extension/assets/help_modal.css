@@ -52,18 +52,6 @@
   cursor: pointer;
 }
 
-/* Branding */
-.footer {
-  text-align: center;
-  margin-top: 12px;
-  font-size: 14px;
-}
-
-.logo {
-  vertical-align: middle; 
-  margin-left: 4px;
-}
-
 .dot {
   display: none;
 }

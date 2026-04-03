@@ -11,7 +11,7 @@
     font-size: calc(1rem * {{ block.settings.font_size }} / 100);
   "
 >
-  <img src="{{ 'AR_Icon.png' | asset_img_url: '15x' }}" alt="AR Icon" height="15" width="15" loading="lazy"/>
+  {% render 'ar-icon' id:'outer-ar-icon'%}
   See In Your Space 
 </button>
 
@@ -24,11 +24,7 @@
     <div class="custom-dropdown" style="margin-top: 25px;">
       <div id="pro-dropdown-toggle-2" class="dropdown-toggle" >
         <span id="pro-selected-option-2">Select Variant</span>
-        <svg id="trigger-dropdown-icon" class="dropdown-icon" width="24" height="24" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-          <path d="M78.466,35.559L50.15,63.633L22.078,35.317c-0.777-0.785-2.044-0.789-2.828-0.012s-0.789,2.044-0.012,2.827L48.432,67.58
-            c0.365,0.368,0.835,0.563,1.312,0.589c0.139,0.008,0.278-0.001,0.415-0.021c0.054,0.008,0.106,0.021,0.16,0.022
-            c0.544,0.029,1.099-0.162,1.515-0.576l29.447-29.196c0.785-0.777,0.79-2.043,0.012-2.828S79.249,34.781,78.466,35.559z"/>
-        </svg>
+        {% render 'dropdown-icon' id: 'trigger-dropdown-icon' %}
       </div>
       <ul id="pro-dropdown-options-2" class="dropdown-options hidden"></ul>
     </div>
@@ -61,15 +57,12 @@
           font-size: calc(1rem * {{ block.settings.font_size }} / 100);
         "
       >
-        <img src="{{ 'AR_Icon.png' | asset_img_url: '15x' }}" alt="AR Icon" height="15" width="15" loading="lazy"/>
+         {% render "ar-icon" id:'inner-ar-icon' %}
         See In Your Space 
       </button>
     </div>
 
-    <div id="branding-footer" class="footer">
-      Powered by 
-      <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="75" height="20">
-    </div>
+    <div id="branding-footer" class="footer"></div>
   </div>
 </div>
 
@@ -162,8 +155,11 @@
 
     const brandingContainer = document.getElementById("branding-footer");
 
-    const svgIcon = document.getElementById("trigger-dropdown-icon");
+    const dropdownIcon = document.getElementById("trigger-dropdown-icon");
     const variantID = {{ product.selected_or_first_available_variant.id | json }};
+
+    const innerARIcon = document.getElementById("inner-ar-icon");
+    const outerARIcon = document.getElementById("outer-ar-icon");
 
     try {
       const response = await fetch(`/apps/proxy?type=defaults`);
@@ -174,7 +170,7 @@
       if (generalSettings) {
         buttonBgColor = generalSettings.buttonBgColor
         buttonTextColour = generalSettings.buttonTextColour
-        displayBranding = generalSettings.displayBranding
+        displayBranding = String(generalSettings.displayBranding) === 'false' ? false : true;
       }
       else {
         buttonBgColor = '#B2E0E1'
@@ -192,14 +188,26 @@
       outerCloseBtn.style.color = buttonTextColour;
       innerCloseBtn.style.color = buttonTextColour;
       selectedOption.style.color = buttonTextColour;
-      svgIcon.querySelector("path").setAttribute("fill",buttonTextColour);
+      dropdownIcon.querySelectorAll("path").forEach((path) => {
+        path.setAttribute("stroke", buttonTextColour);
+      })
+
+      innerARIcon.querySelectorAll("path").forEach((path) => {
+        path.setAttribute("fill", buttonTextColour);
+      });
+      outerARIcon.querySelectorAll("path").forEach((path) => {
+        path.setAttribute("fill", buttonTextColour);
+      });
 
       if (displayBranding === true) {
         brandingContainer.innerHTML = `
           Powered by 
-          <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="80" height="20">
+          <img class="logo" src="{{ 'ShopXRLogo.png' | asset_url }}" alt="ShopXR Logo" width="75" height="20">
         `;
         brandingContainer.style.display = "block";
+      }
+      else {
+        brandingContainer.style.display = "none";
       }
     } catch (err) {
       console.error("Failed to fetch default button styles", err);
