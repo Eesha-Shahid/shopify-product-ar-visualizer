@@ -143,11 +143,11 @@ interface PlanMapItem {
   features: string[];
   period: string;
   featuredText?: string;
+  isLoading: boolean;
 }
 
 export default function Plans() {
   const fetcher = useFetcher<{ confirmationUrl?: string; plan?: PlanType }>();
-  const [resetStarter, setResetStarter] = useState(false);
   const { currentPlan, productVisualisers } = useLoaderData<{
     currentPlan: string | null;
     productVisualisers: IProductVisualiser[];
@@ -185,6 +185,7 @@ export default function Plans() {
       features: planDetails[PlanType.STARTER_PLAN].features,
       period: planDetails[PlanType.STARTER_PLAN].period,
       featuredText: planDetails[PlanType.STARTER_PLAN].featuredText,
+      isLoading: false,
     },
     {
       id: 2,
@@ -195,6 +196,7 @@ export default function Plans() {
       features: planDetails[PlanType.BASIC_PLAN].features,
       period: planDetails[PlanType.BASIC_PLAN].period,
       featuredText: planDetails[PlanType.BASIC_PLAN].featuredText,
+      isLoading: false,
     },
     {
       id: 3,
@@ -205,6 +207,7 @@ export default function Plans() {
       features: planDetails[PlanType.PRO_PLAN].features,
       period: planDetails[PlanType.PRO_PLAN].period,
       featuredText: planDetails[PlanType.PRO_PLAN].featuredText,
+      isLoading: false,
     },
     {
       id: 4,
@@ -215,6 +218,7 @@ export default function Plans() {
       features: planDetails[PlanType.ADVANCED_PLAN].features,
       period: planDetails[PlanType.ADVANCED_PLAN].period,
       featuredText: planDetails[PlanType.ADVANCED_PLAN].featuredText,
+      isLoading: false,
     },
   ]);
 
@@ -227,10 +231,6 @@ export default function Plans() {
       ...initialModalState,
       filteredVisualisers: prev.filteredVisualisers,
     }));
-    setResetStarter(true);
-
-    // reset the trigger immediately after to allow future resets
-    setTimeout(() => setResetStarter(false), 0);
   }, [initialModalState]);
 
   const isRemoveDisabled = () => {
@@ -256,6 +256,14 @@ export default function Plans() {
         return;
       }
 
+      setPlanMap((prev) =>
+        prev.map((plan) =>
+          plan.key === selectedPlan
+            ? { ...plan, isLoading: true, }
+            : { ...plan, isLoading: false },
+        ),
+      );
+
       const formData = new FormData();
       formData.append("formAction", `change-plan`);
       formData.append("plan", selectedPlan as PlanType);
@@ -276,8 +284,8 @@ export default function Plans() {
       setPlanMap((prev) =>
         prev.map((plan) =>
           plan.key === fetcher.data!.plan
-            ? { ...plan, confirmationUrl: fetcher.data!.confirmationUrl! }
-            : { ...plan, confirmationUrl: null },
+            ? { ...plan, confirmationUrl: fetcher.data!.confirmationUrl!, isLoading: false, }
+            : { ...plan, confirmationUrl: null, isLoading: false },
         ),
       );
     }
@@ -310,11 +318,17 @@ export default function Plans() {
           period={plan.period}
           featuredText={plan.featuredText}
           isCurrent={plan.isCurrent}
-          fetcherState={fetcher.state}
           confirmationUrl={plan.confirmationUrl ?? null}
-          resetTrigger={plan.key === PlanType.STARTER_PLAN ? resetStarter : false}
+          isLoading={plan.isLoading}
           onClick={() => {
             const skuLimit = Number(getVisualiserSkuLimit(plan.key));
+            setPlanMap((prev) =>
+              prev.map((p) =>
+                p.key === plan.key
+                  ? { ...p, isClicked: true }
+                  : { ...p, isClicked: false, confirmationUrl: null },
+              ),
+            );
             setModal((prev) => ({
               ...prev,
               skuLimit,
