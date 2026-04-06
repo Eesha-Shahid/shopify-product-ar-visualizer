@@ -1,7 +1,5 @@
 import { ToneValue } from "app/constants/enums";
-import { Typography } from "..";
-import { useEffect, useState } from "react";
-
+import { Typography } from "app/components";
 interface PricingCardProps {
   title: string;
   price: number;
@@ -9,10 +7,9 @@ interface PricingCardProps {
   period: string;
   featuredText: string | undefined;
   isCurrent: boolean;
-  fetcherState: "idle" | "loading" | "submitting";
   confirmationUrl: string | null
+  isLoading: boolean;
   onClick: () => void;
-  resetTrigger?: boolean;
 }
 
 const PricingCard = ({
@@ -22,34 +19,13 @@ const PricingCard = ({
   period,
   featuredText,
   isCurrent,
-  fetcherState,
   confirmationUrl,
+  isLoading,
   onClick,
-  resetTrigger
 }: PricingCardProps) => {
-  const [isClicked, setIsClicked] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const isHighlighted = !!confirmationUrl
   const isDisabled = isCurrent;
-
-  useEffect(() => {
-    if (fetcherState != 'idle' && isClicked) setIsLoading(true)
-  }, [fetcherState, isClicked])
-
-  useEffect(() => {
-    if (!confirmationUrl) {
-      setIsClicked(false);
-      setIsLoading(false);
-    }
-  }, [confirmationUrl])
-
-  useEffect(() => {
-    if (resetTrigger) {
-      setIsClicked(false);
-      setIsLoading(false);
-    }
-  }, [resetTrigger])
-
+  
   return (
     <div
       style={{
@@ -127,7 +103,6 @@ const PricingCard = ({
                   disabled={isDisabled}
                   onClick={() => {
                     if (isDisabled) return;
-                    setIsClicked(true);
                     onClick();
                   }}
                   className={`plan-btn ${isDisabled || isHighlighted ? "secondary" : "primary"}`}
@@ -177,7 +152,7 @@ const PricingCard = ({
                       gap: "3px",
                     }}
                   >
-                    {isLoading && isClicked && (
+                    {isLoading && (
                       <span className="spinner">
                         <s-icon type="corner-pill" />
                       </span>
